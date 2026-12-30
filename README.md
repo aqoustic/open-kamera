@@ -1,9 +1,9 @@
 # OpenKamera
 
 [![Version](https://img.shields.io/badge/Base%20Version-Open%20Camera%20v1.57.1-blue.svg)](https://opencamera.org.uk/)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-purple.svg?style=flat&logo=kotlin)](https://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-purple.svg?style=flat&logo=kotlin)](https://kotlinlang.org)
 [![Android](https://img.shields.io/badge/Platform-Android-green.svg?style=flat&logo=android)](https://developer.android.com)
-[![Target SDK](https://img.shields.io/badge/Target%20SDK-36-blue.svg)](https://developer.android.com)
+[![Target SDK](https://img.shields.io/badge/Target%20SDK-37-blue.svg)](https://developer.android.com)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-23-orange.svg)](https://developer.android.com)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
@@ -105,13 +105,13 @@ com.hightechif.openkamera/
 
 ## 🛠️ Tech Stack & Requirements
 
-- **Language:** [Kotlin](https://kotlinlang.org/) `2.0.21`
+- **Language:** [Kotlin](https://kotlinlang.org/) `2.2.10` (built into the Android Gradle Plugin)
 - **Build System:** Gradle with Version Catalogs (`gradle/libs.versions.toml`)
-- **Android Gradle Plugin (AGP):** `8.7.3`
+- **Android Gradle Plugin (AGP):** `9.5.3`
 - **JDK / Toolchain:** Java 17
-- **Target SDK:** 36 (Android 16)
+- **Target SDK:** 37 (Android 17)
 - **Minimum SDK:** 23 (Android 6.0 Marshmallow)
-- **Dependency Injection:** [Hilt](https://dagger.dev/hilt/) `2.51.1` (via KSP `2.0.21-1.0.27`)
+- **Dependency Injection:** [Hilt](https://dagger.dev/hilt/) `2.61` (via KSP `2.3.16`)
 - **Async / Reactive:** Kotlin Coroutines `1.9.0` + `StateFlow` / `SharedFlow`
 - **Lifecycle:** AndroidX Lifecycle `2.8.7` (ViewModel, `repeatOnLifecycle`)
 - **Testing:** JUnit 4, Robolectric `4.14.1`, MockK `1.13.16`, Turbine `1.2.0`, AndroidX Test & Espresso
@@ -123,7 +123,7 @@ com.hightechif.openkamera/
 ### Prerequisites
 - [Android Studio Ladybug | 2024.2+](https://developer.android.com/studio) or newer
 - JDK 17
-- Android SDK Platform 36 and Build Tools
+- Android SDK Platform 37 and Build Tools
 
 ### Building from Source
 

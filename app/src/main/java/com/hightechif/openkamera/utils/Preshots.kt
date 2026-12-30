@@ -247,12 +247,11 @@ object Preshots {
                 }
             }
 
-            if (bestCodecInfo == null) {
+            val videoCapabilities = bestCodecInfo?.getCapabilitiesForType(mimeType)?.videoCapabilities
+            if (videoCapabilities == null) {
                 Log.e(TAG, "can't find a valid codecinfo")
                 // don't fail - hope for the best that we might find an encoder below anyway
             } else {
-                val capabilities = bestCodecInfo.getCapabilitiesForType(mimeType)
-                val videoCapabilities = capabilities.videoCapabilities
                 val supportedWidths = videoCapabilities.supportedWidths
                 val supportedHeights = videoCapabilities.supportedHeights
                 val widthAlignment = videoCapabilities.widthAlignment

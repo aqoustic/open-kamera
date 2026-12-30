@@ -12,8 +12,8 @@ Rule files live in `.claude/skills/android-guide/rules/` (invoke via `/android-g
 Application Name    : Open Kamera (OpenKamera)
 Package Name        : com.hightechif.openkamera
 Min SDK             : 23
-Target SDK          : 36
-Compile SDK         : 36
+Target SDK          : 37
+Compile SDK         : 37
 Version Name        : 1.57.1
 Version Code        : 98
 ```
@@ -34,10 +34,10 @@ No product flavors are declared. Only the default `debug` and `release` build ty
 | ----------------- | ---------------------------------------------------------- | --------------------------------------------------------- |
 | Project detection | View-based, single-module                                  | `rules/1-project-detection.md`                            |
 | UI                | XML layouts, Camera2, custom views (`ui/`, `preview/`)     | `rules/3-view-based.md`                                   |
-| DI                | Hilt 2.51.1 via KSP (`di/` package)                        | `rules/3-view-based.md`                                   |
+| DI                | Hilt 2.61 via KSP (`di/` package)                          | `rules/3-view-based.md`                                   |
 | Async             | Kotlin Coroutines 1.9.0, StateFlow / SharedFlow            | `rules/8-code-quality.md`                                 |
 | Local storage     | SharedPreferences (`preferences/`), SAF + Exif (`storage/`) | `rules/7-local-storage.md`                                |
-| Code quality      | Kotlin 2.0.21, AGP 8.7.3, JDK 17, version catalog          | `rules/8-code-quality.md`                                 |
+| Code quality      | Kotlin 2.2.10, AGP 9.5.3, JDK 17, version catalog          | `rules/8-code-quality.md`                                 |
 | Security          | Permissions, storage, sensitive files                      | `rules/9-security.md`                                     |
 | Testing           | JUnit4, Robolectric, MockK, Turbine, Espresso              | `rules/10-unit-testing.md`                                |
 | Review            | Code review checklist and Git safety                       | `rules/11-code-review.md`                                 |

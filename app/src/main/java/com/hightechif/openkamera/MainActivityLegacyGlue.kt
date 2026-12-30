@@ -3995,7 +3995,7 @@ abstract class MainActivityLegacyGlue : AppCompatActivity(),
         var inputStream: InputStream? = null
         try {
             inputStream = this.contentResolver.openInputStream(uri)
-            exif = ExifInterface(inputStream)
+            exif = inputStream?.let { ExifInterface(it) }
         } catch (_: Exception) {
             // do nothing
         } finally {
