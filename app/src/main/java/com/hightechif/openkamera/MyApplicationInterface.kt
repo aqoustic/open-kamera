@@ -1828,9 +1828,7 @@ class MyApplicationInterface internal constructor(
 
         stopPanorama(false)
 
-        val imageCaptureIntent = isImageCaptureIntent
-        val doInBackground = saveInBackground(imageCaptureIntent)
-        imageSaver.finishImageBatch(doInBackground)
+        imageSaver.finishImageBatch(doInBackground = true)
     }
 
     /** Stop the panorama recording. Does nothing if panorama isn't currently recording.
@@ -2764,9 +2762,7 @@ class MyApplicationInterface internal constructor(
             photoMode = PhotoMode.Standard
         }
         if (photoMode == PhotoMode.NoiseReduction) {
-            val imageCaptureIntent = isImageCaptureIntent
-            val doInBackground = saveInBackground(imageCaptureIntent)
-            imageSaver.finishImageBatch(doInBackground)
+            imageSaver.finishImageBatch(doInBackground = true)
         } else if (photoMode == PhotoMode.Panorama && gyroSensor.isRecording) {
             if (panoramaPicAccepted) {
                 if (MyDebug.LOG) Log.d(TAG, "set next panorama point")
@@ -3144,15 +3140,6 @@ class MyApplicationInterface internal constructor(
         return textBounds.bottom - textBounds.top
     }
 
-    private fun saveInBackground(imageCaptureIntent: Boolean): Boolean {
-        var doInBackground = true
-        /*if( !sharedPreferences.getBoolean(PreferenceKeys.BackgroundPhotoSavingPreferenceKey, true) )
-			doInBackground = false;
-		else*/
-        if (imageCaptureIntent) doInBackground = false
-        return doInBackground
-    }
-
     val isImageCaptureIntent: Boolean
         get() {
             var imageCaptureIntent = false
@@ -3314,7 +3301,7 @@ class MyApplicationInterface internal constructor(
 
         val hasThumbnailAnimation = thumbnailAnimationPref
 
-        val doInBackground = saveInBackground(imageCaptureIntent)
+        val doInBackground = true
 
         val ghostImagePref =
             sharedPreferences.getString(
@@ -3627,7 +3614,7 @@ class MyApplicationInterface internal constructor(
             "n_capture_images_raw is now $nCaptureImagesRaw"
         )
 
-        val doInBackground = saveInBackground(false)
+        val doInBackground = true
 
         var photoMode = photoMode
         if (mainActivity.preview.isVideo) {
@@ -3657,7 +3644,7 @@ class MyApplicationInterface internal constructor(
         if (MyDebug.LOG) Log.d(TAG, "onRawBurstPictureTaken")
         System.gc()
 
-        val doInBackground = saveInBackground(false)
+        val doInBackground = true
 
         // currently we don't ever do post-processing with RAW burst images, so just save them all
         val success = ImageSaver.saveRawBurst(rawImages) { i, rawImage ->
@@ -3731,7 +3718,8 @@ class MyApplicationInterface internal constructor(
                     Log.e(TAG, "can't share last image as don't yet have uri")
                     done = false
                 } else {
-                    val intent = Intent(Intent.ACTION_SEND)
+                    // the app that receives the photo needs this flag to read it from Android 18 on (Android 17 logs a warning)
+                    val intent = Intent(Intent.ACTION_SEND).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     intent.type = "image/jpeg"
                     intent.putExtra(Intent.EXTRA_STREAM, lastImageUri)
                     mainActivity.startActivity(Intent.createChooser(intent, "Photo"))

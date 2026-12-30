@@ -141,21 +141,6 @@ class MainUI(val mainActivity: MainActivity) {
             seekBar.progressTintList = progressColor
             seekBar.thumbTintList = thumbColor
 
-            seekBar = mainActivity.findViewById(R.id.exposure_seekbar)
-            seekBar.progressTintList = progressColor
-            seekBar.thumbTintList = thumbColor
-
-            seekBar = mainActivity.findViewById(R.id.iso_seekbar)
-            seekBar.progressTintList = progressColor
-            seekBar.thumbTintList = thumbColor
-
-            seekBar = mainActivity.findViewById(R.id.exposure_time_seekbar)
-            seekBar.progressTintList = progressColor
-            seekBar.thumbTintList = thumbColor
-
-            seekBar = mainActivity.findViewById(R.id.white_balance_seekbar)
-            seekBar.progressTintList = progressColor
-            seekBar.thumbTintList = thumbColor
         }
     }
 
@@ -876,29 +861,13 @@ class MainUI(val mainActivity: MainActivity) {
                 lp.addRule(alignParentBottom, 0);
             }
             view.setLayoutParams(lp);*/
-            view = mainActivity.findViewById(R.id.exposure_seekbar)
-            var lp = view.layoutParams as RelativeLayout.LayoutParams
-            lp.width = widthPixels
-            lp.height = heightPixels
-            view.layoutParams = lp
-
-            view = mainActivity.findViewById(R.id.iso_seekbar)
-            lp = view.layoutParams as RelativeLayout.LayoutParams
-            lp.width = widthPixels
-            lp.height = heightPixels
-            view.layoutParams = lp
-
-            view = mainActivity.findViewById(R.id.exposure_time_seekbar)
-            lp = view.layoutParams as RelativeLayout.LayoutParams
-            lp.width = widthPixels
-            lp.height = heightPixels
-            view.layoutParams = lp
-
-            view = mainActivity.findViewById(R.id.white_balance_seekbar)
-            lp = view.layoutParams as RelativeLayout.LayoutParams
-            lp.width = widthPixels
-            lp.height = heightPixels
-            view.layoutParams = lp
+            for (id in intArrayOf(R.id.exposure_wheel, R.id.iso_wheel, R.id.exposure_time_wheel, R.id.white_balance_wheel)) {
+                view = mainActivity.findViewById(id)
+                val lp = view.layoutParams as RelativeLayout.LayoutParams
+                lp.width = widthPixels
+                lp.height = heightPixels
+                view.layoutParams = lp
+            }
         }
 
         if (popupIsOpen()) {
@@ -1525,8 +1494,10 @@ class MainUI(val mainActivity: MainActivity) {
             popupButton.visibility = if (mainActivity.preview
                     .supportsFlash()
             ) visibilityVideo else visibility // still allow popup in order to change flash mode when recording video
-            if (showGuiPhoto && showGuiVideo) {
-                layoutUI() // needed for "top" UIPlacement, to auto-arrange the buttons
+            if (showGuiPhoto) {
+                // needed for "top" UIPlacement, to auto-arrange the buttons; also when a recording starts
+                // (showGuiVideo==false), as that hides some of them
+                layoutUI()
             }
         }
     }
@@ -1727,15 +1698,15 @@ class MainUI(val mainActivity: MainActivity) {
         val isoButtonsContainer: ViewGroup =
             mainActivity.findViewById(R.id.iso_buttons) // Shown when Camera API2 enabled
         val exposureSeekBar: View = mainActivity.findViewById(R.id.exposure_container)
-        val shutterSeekbar: View = mainActivity.findViewById(R.id.exposure_time_seekbar)
-        val isoSeekbar: View = mainActivity.findViewById(R.id.iso_seekbar)
-        val wbSeekbar: View = mainActivity.findViewById(R.id.white_balance_seekbar)
+        val shutterWheel: View = mainActivity.findViewById(R.id.exposure_time_wheel)
+        val isoWheel: View = mainActivity.findViewById(R.id.iso_wheel)
+        val wbWheel: View = mainActivity.findViewById(R.id.white_balance_wheel)
         // Set all lines to black
         isoButtonsContainer.setBackgroundColor(Color.TRANSPARENT)
         exposureSeekBar.setBackgroundColor(Color.TRANSPARENT)
-        shutterSeekbar.setBackgroundColor(Color.TRANSPARENT)
-        isoSeekbar.setBackgroundColor(Color.TRANSPARENT)
-        wbSeekbar.setBackgroundColor(Color.TRANSPARENT)
+        shutterWheel.setBackgroundColor(Color.TRANSPARENT)
+        isoWheel.setBackgroundColor(Color.TRANSPARENT)
+        wbWheel.setBackgroundColor(Color.TRANSPARENT)
     }
 
     /**
@@ -1754,9 +1725,9 @@ class MainUI(val mainActivity: MainActivity) {
         val isoButtonsContainer: ViewGroup =
             mainActivity.findViewById(R.id.iso_buttons) // Shown when Camera API2 enabled
         val exposureSeekBar: View = mainActivity.findViewById(R.id.exposure_container)
-        val shutterSeekbar: View = mainActivity.findViewById(R.id.exposure_time_seekbar)
-        val isoSeekbar: View = mainActivity.findViewById(R.id.iso_seekbar)
-        val wbSeekbar: View = mainActivity.findViewById(R.id.white_balance_seekbar)
+        val shutterWheel: View = mainActivity.findViewById(R.id.exposure_time_wheel)
+        val isoWheel: View = mainActivity.findViewById(R.id.iso_wheel)
+        val wbWheel: View = mainActivity.findViewById(R.id.white_balance_wheel)
         // Our order for lines is:
         // - ISO buttons
         // - ISO slider
@@ -1770,16 +1741,16 @@ class MainUI(val mainActivity: MainActivity) {
         )
         if (selectNext) {
             if (mExposureLine == 0 && !isoButtonsContainer.isShown) mExposureLine++
-            if (mExposureLine == 1 && !isoSeekbar.isShown) mExposureLine++
-            if (mExposureLine == 2 && !shutterSeekbar.isShown) mExposureLine++
+            if (mExposureLine == 1 && !isoWheel.isShown) mExposureLine++
+            if (mExposureLine == 2 && !shutterWheel.isShown) mExposureLine++
             if ((mExposureLine == 3) && !exposureSeekBar.isShown) mExposureLine++
-            if ((mExposureLine == 4) && !wbSeekbar.isShown) mExposureLine++
+            if ((mExposureLine == 4) && !wbWheel.isShown) mExposureLine++
         } else {
             // Select previous
-            if (mExposureLine == 4 && !wbSeekbar.isShown) mExposureLine--
+            if (mExposureLine == 4 && !wbWheel.isShown) mExposureLine--
             if (mExposureLine == 3 && !exposureSeekBar.isShown) mExposureLine--
-            if (mExposureLine == 2 && !shutterSeekbar.isShown) mExposureLine--
-            if (mExposureLine == 1 && !isoSeekbar.isShown) mExposureLine--
+            if (mExposureLine == 2 && !shutterWheel.isShown) mExposureLine--
+            if (mExposureLine == 1 && !isoWheel.isShown) mExposureLine--
             if (mExposureLine == 0 && !isoButtonsContainer.isShown) mExposureLine--
         }
         if (MyDebug.LOG) Log.d(
@@ -1800,13 +1771,11 @@ class MainUI(val mainActivity: MainActivity) {
             }
 
             1 -> {
-                isoSeekbar.setBackgroundColor(highlightColor)
-                //iso_seekbar.setAlpha(0.5f);
+                isoWheel.setBackgroundColor(highlightColor)
             }
 
             2 -> {
-                shutterSeekbar.setBackgroundColor(highlightColor)
-                //shutter_seekbar.setAlpha(0.5f);
+                shutterWheel.setBackgroundColor(highlightColor)
             }
 
             3 -> { //
@@ -1815,8 +1784,7 @@ class MainUI(val mainActivity: MainActivity) {
             }
 
             4 -> {
-                wbSeekbar.setBackgroundColor(highlightColor)
-                //wb_seekbar.setAlpha(0.5f);
+                wbWheel.setBackgroundColor(highlightColor)
             }
         }
     }
@@ -1842,13 +1810,10 @@ class MainUI(val mainActivity: MainActivity) {
         if (MyDebug.LOG) Log.d(TAG, "nextExposureUIItem")
         when (mExposureLine) {
             0 -> nextIsoItem(false)
-            1 -> changeSeekbar(R.id.iso_seekbar, 10)
-            2 -> changeSeekbar(R.id.exposure_time_seekbar, 5)
-            3 ->                 //changeSeekbar(R.id.exposure_seekbar, 1);
-                // call via MainActivity.changeExposure(), to handle repeated zeroes
-                mainActivity.changeExposure(1)
-
-            4 -> changeSeekbar(R.id.white_balance_seekbar, 3)
+            1 -> changeWheel(R.id.iso_wheel, 10)
+            2 -> changeWheel(R.id.exposure_time_wheel, 5)
+            3 -> mainActivity.changeExposure(1)
+            4 -> changeWheel(R.id.white_balance_wheel, 3)
         }
     }
 
@@ -1856,13 +1821,10 @@ class MainUI(val mainActivity: MainActivity) {
         if (MyDebug.LOG) Log.d(TAG, "previousExposureUIItem")
         when (mExposureLine) {
             0 -> nextIsoItem(true)
-            1 -> changeSeekbar(R.id.iso_seekbar, -10)
-            2 -> changeSeekbar(R.id.exposure_time_seekbar, -5)
-            3 ->                 //changeSeekbar(R.id.exposure_seekbar, -1);
-                // call via MainActivity.changeExposure(), to handle repeated zeroes
-                mainActivity.changeExposure(-1)
-
-            4 -> changeSeekbar(R.id.white_balance_seekbar, -3)
+            1 -> changeWheel(R.id.iso_wheel, -10)
+            2 -> changeWheel(R.id.exposure_time_wheel, -5)
+            3 -> mainActivity.changeExposure(-1)
+            4 -> changeWheel(R.id.white_balance_wheel, -3)
         }
     }
 
@@ -1953,18 +1915,16 @@ class MainUI(val mainActivity: MainActivity) {
             }
 
             1 -> {
-                // ISO seek bar - change color
-                val seekBar: View = mainActivity.findViewById(R.id.iso_seekbar)
-                //seek_bar.setAlpha(0.1f);
-                seekBar.setBackgroundColor(highlightColorExposureUIElement)
+                // ISO wheel - change color
+                val wheel: View = mainActivity.findViewById(R.id.iso_wheel)
+                wheel.setBackgroundColor(highlightColorExposureUIElement)
                 mSelectingExposureUIElement = true
             }
 
             2 -> {
-                // ISO seek bar - change color
-                val seekBar: View = mainActivity.findViewById(R.id.exposure_time_seekbar)
-                //seek_bar.setAlpha(0.1f);
-                seekBar.setBackgroundColor(highlightColorExposureUIElement)
+                // Shutter speed wheel - change color
+                val wheel: View = mainActivity.findViewById(R.id.exposure_time_wheel)
+                wheel.setBackgroundColor(highlightColorExposureUIElement)
                 mSelectingExposureUIElement = true
             }
 
@@ -1978,9 +1938,8 @@ class MainUI(val mainActivity: MainActivity) {
 
             4 -> {
                 // Manual white balance
-                val container: View = mainActivity.findViewById(R.id.white_balance_seekbar)
-                //container.setAlpha(0.1f);
-                container.setBackgroundColor(highlightColorExposureUIElement)
+                val wheel: View = mainActivity.findViewById(R.id.white_balance_wheel)
+                wheel.setBackgroundColor(highlightColorExposureUIElement)
                 mSelectingExposureUIElement = true
             }
         }
@@ -2083,6 +2042,7 @@ class MainUI(val mainActivity: MainActivity) {
      */
     fun setupExposureUI() {
         if (MyDebug.LOG) Log.d(TAG, "setupExposureUI")
+        mainActivity.enableExposureOnBackPressedCallback(true) // so that back button will close the exposure UI instead of exiting the application
         testUiButtons.clear()
         val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(mainActivity)
         val preview: Preview = mainActivity.preview
@@ -2250,11 +2210,9 @@ class MainUI(val mainActivity: MainActivity) {
                                 // if changing between manual ISOs, no need to call updateForSettings, just change the ISO directly (as with changing the ISO via manual slider)
                                 //preview.setISO(iso);
                                 //updateSelectedISOButton();
-                                // rather than set ISO directly, we move the seekbar, and the ISO will be changed via the seekbar listener
-                                val isoSeekBar: SeekBar =
-                                    mainActivity.findViewById(R.id.iso_seekbar)
+                                // rather than set ISO directly, we move the wheel, and the ISO will be changed via the wheel listener
                                 mainActivity.manualSeekbars
-                                    .setISOProgressBarToClosest(isoSeekBar, iso.toLong())
+                                    .setISOWheelToClosest(mainActivity.findViewById(R.id.iso_wheel), iso.toLong())
                             }
                         }
                     } else {
@@ -2284,13 +2242,9 @@ class MainUI(val mainActivity: MainActivity) {
             // with Camera2 API, when using manual ISO we instead show sliders for ISO range and exposure time
             if (mainActivity.preview.supportsISORange()) {
                 manualExposureSeekBar.visibility = View.VISIBLE
-                val exposureTimeSeekBar: SeekBar =
-                    mainActivity.findViewById(R.id.exposure_time_seekbar)
-                if (mainActivity.preview.supportsExposureTime()) {
-                    exposureTimeSeekBar.visibility = View.VISIBLE
-                } else {
-                    exposureTimeSeekBar.visibility = View.GONE
-                }
+                val exposureTimeWheel: View = mainActivity.findViewById(R.id.exposure_time_wheel)
+                exposureTimeWheel.visibility =
+                    if (mainActivity.preview.supportsExposureTime()) View.VISIBLE else View.GONE
             } else {
                 manualExposureSeekBar.visibility = View.GONE
             }
@@ -2383,9 +2337,16 @@ class MainUI(val mainActivity: MainActivity) {
         }
     }
 
+    fun changeWheel(wheelId: Int, change: Int) {
+        if (MyDebug.LOG) Log.d(TAG, "changeWheel: $change")
+        val wheel: HorizontalWheelView = mainActivity.findViewById(wheelId)
+        wheel.progress += change
+    }
+
     /** Closes the exposure UI.
      */
     fun closeExposureUI() {
+        mainActivity.enableExposureOnBackPressedCallback(false)
         val imageButton: ImageButton = mainActivity.findViewById(R.id.exposure)
         imageButton.setImageResource(R.drawable.ic_exposure_white_48dp)
 

@@ -104,13 +104,13 @@ Because aperture is fixed on mobile, achieving balanced exposure becomes a direc
 
 In traditional Android camera apps, the auto-exposure (AE) routine makes this decision automatically. OpenKamera gives you direct access to the raw Camera2 request keys:
 
-1. **Manual Shutter Speed:** Controlled via the exposure time slider in the UI, which sets:
+1. **Manual Shutter Speed:** Controlled via the exposure time wheel in the UI, which sets:
    ```kotlin
    captureRequestBuilder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, exposureTimeNanos)
    ```
    *(Camera2 measures exposure time in nanoseconds! $1/1000\text{s} = 1,000,000\text{ns}$)*.
 
-2. **Manual ISO:** Controlled via the ISO slider in the UI, which sets:
+2. **Manual ISO:** Controlled via the ISO wheel in the UI, which sets:
    ```kotlin
    captureRequestBuilder.set(CaptureRequest.SENSOR_SENSITIVITY, isoValue)
    ```

@@ -1052,7 +1052,7 @@
 
     <string name="preference_remote_video_mode">Remote control action during video recording</string>
     <string name="preference_remote_video_mode_standard">Standard (start/stop video)</string>
-    <string name="preference_remote_video_mode_pause">Pause/resume video (stop on-screen only)</string>
+    <string name="preference_remote_video_mode_pause">Pause/resume video</string>
 
     <!-- The following strings should not be translated (and shouldn't be included in language-specific strings.xml), in case they need updating -->
 
@@ -1104,14 +1104,10 @@
     <string name="whats_new_text" translatable="false">
         <small>[This dialog is shown when Open Kamera is updated. You can disable it under
             Settings/On screen GUI/Show What\'s New dialog.]</small>
-        \n\n<b>v1.56:</b>\n
+        \n\n<b>v1.57:</b>\n
         <ul>
-            <li>Optional on-screen icon for locking orientation to portrait/landscape.\n</li>
-            <li>Optional on-screen icon for preview shots.\n</li>
-            <li>Grids now rotate when auto-level is enabled.\n</li>
-            <li>Exif tags now supported for WebP and PNG image formats.\n</li>
-            <li>Panorama photos now store XMP metadata to mark these as panorama images (JPEG formats only).\n</li>
-            <li>Photos no longer save on UI thread when using \"Pause after taking photo\" option.\n</li>
+            <li>New wheels for manual exposure controls instead of seekbars.\n</li>
+            <li>Display on-screen icon if preview shots is enabled.\n</li>
             <li>Various other improvements and bug fixes.\n</li>
         </ul>
     </string>

@@ -13,8 +13,9 @@ import com.hightechif.openkamera.utils.MyDebug
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
+import kotlin.math.round
 
-/** This contains functionality related to the seekbars for manual controls.
+/** This contains functionality related to the seekbars and wheels for manual controls.
  */
 class ManualSeekbars {
     /*public static long exponentialScaling(double frac, double min, double max) {
@@ -42,9 +43,9 @@ class ManualSeekbars {
 			newValue = manualN;
 		seekBar.setProgress(newValue);
 	}*/
-    private var seekbarValuesWhiteBalance: MutableList<Long> = mutableListOf()
-    private var seekbarValuesIso: MutableList<Long> = mutableListOf()
-    private var seekbarValuesShutterSpeed: MutableList<Long> = mutableListOf()
+    private var seekbarValuesWhiteBalance: List<Long> = emptyList()
+    private var seekbarValuesIso: List<Long> = emptyList()
+    private var seekbarValuesShutterSpeed: List<Long> = emptyList()
 
     fun getWhiteBalanceTemperature(progress: Int): Int {
         return seekbarValuesWhiteBalance[progress].toInt()
@@ -58,204 +59,53 @@ class ManualSeekbars {
         return seekbarValuesShutterSpeed[progress]
     }
 
-    fun setISOProgressBarToClosest(seekBar: SeekBar, currentIso: Long) {
-        setProgressBarToClosest(seekBar, seekbarValuesIso, currentIso)
+    fun setISOWheelToClosest(wheel: HorizontalWheelView, currentIso: Long) {
+        wheel.progress = closestIndex(seekbarValuesIso, currentIso)
     }
 
-    fun setProgressSeekbarWhiteBalance(
-        seekBar: SeekBar,
+    fun setupWhiteBalanceWheel(
+        wheel: HorizontalWheelView,
         minWhiteBalance: Long,
         maxWhiteBalance: Long,
         currentWhiteBalance: Long
     ) {
-        if (MyDebug.LOG) Log.d(TAG, "setProgressSeekbarWhiteBalance")
-        val seekbarValues: MutableList<Long> = mutableListOf()
-        seekbarValuesWhiteBalance = seekbarValues
-
-        // min to max, per 100
-        var i = minWhiteBalance
-        while (i < maxWhiteBalance) {
-            seekbarValues.add(i)
-            i += 100
-        }
-
-        seekbarValues.add(maxWhiteBalance)
-
-        seekBar.max = seekbarValues.size - 1
-
-        setProgressBarToClosest(seekBar, seekbarValues, currentWhiteBalance)
+        seekbarValuesWhiteBalance = (minWhiteBalance..<maxWhiteBalance step 100) + maxWhiteBalance
+        wheel.setTickSpacing(2.0f)
+        wheel.smallTickFreq = 4
+        wheel.setValues(seekbarValuesWhiteBalance, { it % 2500 == 0L }, currentWhiteBalance)
     }
 
-    fun setProgressSeekbarISO(seekBar: SeekBar, minIso: Long, maxIso: Long, currentIso: Long) {
-        if (MyDebug.LOG) Log.d(TAG, "setProgressSeekbarISO")
-        seekbarValuesIso = ArrayList()
-        val seekbarValues: MutableList<Long> = seekbarValuesIso
-
-        seekbarValues.add(minIso)
-
-        // 1 to 99, per 1
-        for (i in 1..99) {
-            if (i in (minIso + 1)..<maxIso) seekbarValues.add(i.toLong())
-        }
-
-        // 100 to 500, per 5
-        run {
-            var i: Long = 100
-            while (i < 500) {
-                if (i in (minIso + 1)..<maxIso) seekbarValues.add(i)
-                i += 5
+    fun setupISOWheel(wheel: HorizontalWheelView, minIso: Long, maxIso: Long, currentIso: Long) {
+        seekbarValuesIso = listOf(minIso) + ISO_VALUES.filter { it > minIso && it < maxIso } + maxIso
+        wheel.setTickSpacing(1.4f)
+        wheel.smallTickFreq = 5
+        val isLabelled = { iso: Long ->
+            when (iso) {
+                minIso -> iso % 50 == 0L
+                maxIso -> iso % 5000 == 0L
+                else -> iso in LABELLED_ISOS
             }
         }
-
-        // 500 to 1000, per 10
-        run {
-            var i: Long = 500
-            while (i < 1000) {
-                if (i in (minIso + 1)..<maxIso) seekbarValues.add(i)
-                i += 10
-            }
-        }
-
-        // 1000 to 5000, per 50
-        run {
-            var i: Long = 1000
-            while (i < 5000) {
-                if (i in (minIso + 1)..<maxIso) seekbarValues.add(i)
-                i += 50
-            }
-        }
-
-        // 5000 to 10000, per 100
-        var i: Long = 5000
-        while (i < 10000) {
-            if (i in (minIso + 1)..<maxIso) seekbarValues.add(i)
-            i += 100
-        }
-
-        seekbarValues.add(maxIso)
-
-        seekBar.max = seekbarValues.size - 1
-
-        setProgressBarToClosest(seekBar, seekbarValues, currentIso)
+        wheel.setValues(seekbarValuesIso, isLabelled, currentIso)
     }
 
-    fun setProgressSeekbarShutterSpeed(
-        seekBar: SeekBar,
+    fun setupShutterSpeedWheel(
+        wheel: HorizontalWheelView,
         minExposureTime: Long,
         maxExposureTime: Long,
-        currentExposureTime: Long
+        currentExposureTime: Long,
+        text: (Long) -> String
     ) {
-        if (MyDebug.LOG) Log.d(TAG, "setProgressSeekbarShutterSpeed")
-        seekbarValuesShutterSpeed = ArrayList()
-        val seekbarValues: MutableList<Long> = seekbarValuesShutterSpeed
-
-        seekbarValues.add(minExposureTime)
-
-        // 1/10,000 to 1/1,000
-        for (i in 10 downTo 1) {
-            val exposure = 1000000000L / (i * 1000L)
-            if (exposure in (minExposureTime + 1)..<maxExposureTime) seekbarValues.add(
-                exposure
-            )
-        }
-
-        // 1/900 to 1/100
-        for (i in 9 downTo 1) {
-            val exposure = 1000000000L / (i * 100L)
-            if (exposure in (minExposureTime + 1)..<maxExposureTime) seekbarValues.add(
-                exposure
-            )
-        }
-
-        // 1/90 to 1/60 (steps of 10)
-        for (i in 9 downTo 6) {
-            val exposure = 1000000000L / (i * 10L)
-            if (exposure in (minExposureTime + 1)..<maxExposureTime) seekbarValues.add(
-                exposure
-            )
-        }
-
-        // 1/50 to 1/15 (steps of 5)
-        run {
-            var i = 50
-            while (i >= 15) {
-                val exposure = 1000000000L / i
-                if (exposure in (minExposureTime + 1)..<maxExposureTime) seekbarValues.add(
-                    exposure
-                )
-                i -= 5
-            }
-        }
-
-        // 0.1 to 1.9, per 1.0s
-        for (i in 1..19) {
-            val exposure = (1000000000L / 10) * i
-            if (exposure in (minExposureTime + 1)..<maxExposureTime) seekbarValues.add(
-                exposure
-            )
-        }
-
-        // 2 to 19, per 1s
-        for (i in 2..19) {
-            val exposure = 1000000000L * i
-            if (exposure in (minExposureTime + 1)..<maxExposureTime) seekbarValues.add(
-                exposure
-            )
-        }
-
-        // 20 to 60, per 5s
-        run {
-            var i = 20
-            while (i < 60) {
-                val exposure = 1000000000L * i
-                if (exposure in (minExposureTime + 1)..<maxExposureTime) seekbarValues.add(
-                    exposure
-                )
-                i += 5
-            }
-        }
-
-        // n.b., very long exposure times are not widely supported, but requested at https://sourceforge.net/p/OpenKamera/code/merge-requests/49/
-
-        // 60 to 180, per 15s
-        run {
-            var i = 60
-            while (i < 180) {
-                val exposure = 1000000000L * i
-                if (exposure in (minExposureTime + 1)..<maxExposureTime) seekbarValues.add(
-                    exposure
-                )
-                i += 15
-            }
-        }
-
-        // 180 to 600, per 60s
-        run {
-            var i = 180
-            while (i < 600) {
-                val exposure = 1000000000L * i
-                if (exposure in (minExposureTime + 1)..<maxExposureTime) seekbarValues.add(
-                    exposure
-                )
-                i += 60
-            }
-        }
-
-        // 600 to 1200, per 120s
-        var i = 600
-        while (i <= 1200) {
-            val exposure = 1000000000L * i
-            if (exposure in (minExposureTime + 1)..<maxExposureTime) seekbarValues.add(
-                exposure
-            )
-            i += 120
-        }
-
-        seekbarValues.add(maxExposureTime)
-
-        seekBar.max = seekbarValues.size - 1
-
-        setProgressBarToClosest(seekBar, seekbarValues, currentExposureTime)
+        val between = EXPOSURE_TIMES.filter { it > minExposureTime && it < maxExposureTime }
+        seekbarValuesShutterSpeed = listOf(minExposureTime) + between + maxExposureTime
+        wheel.setTickSpacing(4.0f)
+        wheel.smallTickFreq = 2
+        wheel.setValues(
+            seekbarValuesShutterSpeed,
+            { it in LABELLED_EXPOSURE_TIMES && it in between },
+            currentExposureTime,
+            text
+        )
     }
 
     companion object {
@@ -263,6 +113,63 @@ class ManualSeekbars {
 
         // the number of values on the seekbar used for manual focus distance
         private const val MANUAL_N = 1000
+
+        private val ISO_VALUES: List<Long> =
+            (1L..<100) + (100L..<500 step 5) + (500L..<1000 step 10) + (1000L..<5000 step 50) + (5000L..<10000 step 100)
+        private val LABELLED_ISOS = setOf<Long>(10, 30, 50, 100, 300, 500, 1000, 3000, 5000)
+
+        private const val SECOND = 1000000000L
+
+        // in nanoseconds
+        // n.b., very long exposure times are not widely supported, but requested at https://sourceforge.net/p/OpenKamera/code/merge-requests/49/
+        private val EXPOSURE_TIMES: List<Long> =
+            ((10000 downTo 5500 step 500) + (5000 downTo 1250 step 250) + (1000 downTo 550 step 50) +
+                    (500 downTo 125 step 25) + (100 downTo 55 step 5) + (50 downTo 15 step 5)).map { SECOND / it } +
+                    (1..19).map { SECOND / 10 * it } +
+                    ((2..19) + (20..<60 step 5) + (60..<180 step 15) + (180..<600 step 60) + (600..1200 step 120))
+                        .map { SECOND * it }
+        private val LABELLED_EXPOSURE_TIMES: Set<Long> =
+            (listOf(5000, 1000, 500, 100, 50, 10, 1).map { SECOND / it } +
+                    listOf(5, 10, 20, 60, 180, 600).map { SECOND * it }).toSet()
+
+        /** Each value of the wheel is one step of exposure compensation, starting at [minExposure]. */
+        fun setupExposureCompensationWheel(
+            wheel: HorizontalWheelView,
+            minExposure: Int,
+            maxExposure: Int,
+            currentExposure: Int,
+            exposureStep: Float,
+            text: (Int) -> String
+        ) {
+            val exposures = minExposure..maxExposure
+            val wholeStops = exposures.filter {
+                val exposure = it * exposureStep
+                abs(exposure - round(exposure)) < 1.0e-6f
+            }
+            wheel.textValues = exposures.map(text)
+            wheel.bigTickValues = (wholeStops + minExposure + maxExposure).distinct().sorted().map { it - minExposure }
+            wheel.snapValues = wholeStops.filter { it == 0 || (it != minExposure && it != maxExposure) }
+                .map { it - minExposure }
+            // the texts are 1/exposureStep ticks apart, and mustn't overlap when that is only a few ticks
+            wheel.setTickSpacing(maxOf(7.0f, 40 * exposureStep))
+            wheel.max = maxExposure - minExposure
+            wheel.progress = currentExposure - minExposure
+        }
+
+        private fun HorizontalWheelView.setValues(
+            values: List<Long>,
+            isLabelled: (Long) -> Boolean,
+            currentValue: Long,
+            text: (Long) -> String = Long::toString
+        ) {
+            textValues = values.map(text)
+            bigTickValues = values.indices.filter { isLabelled(values[it]) }
+            max = values.size - 1
+            progress = closestIndex(values, currentValue)
+        }
+
+        private fun closestIndex(values: List<Long>, value: Long): Int =
+            values.indices.minBy { abs(values[it] - value) }
 
         fun seekbarScaling(frac: Double): Double {
             // For various seekbars, we want to use a non-linear scaling, so user has more control over smaller values
@@ -286,32 +193,6 @@ class ManualSeekbars {
             if (newValue < 0) newValue = 0
             else if (newValue > MANUAL_N) newValue = MANUAL_N
             seekBar.progress = newValue
-        }
-
-        private fun setProgressBarToClosest(
-            seekBar: SeekBar,
-            seekbarValues: List<Long>,
-            currentValue: Long
-        ) {
-            if (MyDebug.LOG) Log.d(TAG, "setProgressBarToClosest")
-            var closestIndx = -1
-            var minDist: Long = 0
-            for (i in seekbarValues.indices) {
-                val dist = abs((seekbarValues[i] - currentValue).toDouble()).toLong()
-                /*if( MyDebug.LOG ) {
-                Log.d(TAG, "seekbarValues[" + i + "]: " + seekbar_values.get(i));
-                Log.d(TAG, "    dist: " + dist);
-            }*/
-                if (closestIndx == -1 || dist < minDist) {
-                    closestIndx = i
-                    minDist = dist
-                }
-            }
-            if (MyDebug.LOG) Log.d(
-                TAG,
-                "closest_indx: $closestIndx"
-            )
-            if (closestIndx != -1) seekBar.progress = closestIndx
         }
     }
 }

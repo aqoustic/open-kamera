@@ -10,6 +10,8 @@ import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.os.Looper
 import android.preference.PreferenceManager
+import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageButton
 import com.hightechif.openkamera.MainActivity
 import com.hightechif.openkamera.R
@@ -30,6 +32,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSensor
 import org.robolectric.shadows.ShadowSystemProperties
@@ -38,13 +41,15 @@ import org.robolectric.shadows.ShadowSystemProperties
 @Config(sdk = [34])
 class MainUITest {
 
+    private lateinit var controller: ActivityController<MainActivity>
     private lateinit var activity: MainActivity
     private lateinit var sut: MainUI
 
     @Before
     fun setUp() {
         supportPanorama()
-        activity = Robolectric.buildActivity(MainActivity::class.java).create().get()
+        controller = Robolectric.buildActivity(MainActivity::class.java).create()
+        activity = controller.get()
         shadowOf(Looper.getMainLooper()).idle()
         sut = activity.mainUI
     }
@@ -149,6 +154,71 @@ class MainUITest {
         verify(timeout = 5000) { camera.release() }
         assertNull(activity.preview.cameraController)
     }
+
+    @Test
+    fun `the back button closes the exposure controls before it leaves the app`() {
+        // Arrange
+        openExposureControls()
+        assertTrue(sut.isExposureUIOpen)
+
+        // Act
+        activity.onBackPressedDispatcher.onBackPressed()
+        val openAfterBack = sut.isExposureUIOpen
+        val finishingAfterBack = activity.isFinishing
+        activity.onBackPressedDispatcher.onBackPressed()
+
+        // Assert
+        assertFalse(openAfterBack)
+        assertFalse(finishingAfterBack)
+        assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun `the back button leaves the app at once when the exposure controls were closed another way`() {
+        // Arrange
+        openExposureControls()
+        sut.toggleExposureUI()
+
+        // Act
+        activity.onBackPressedDispatcher.onBackPressed()
+
+        // Assert
+        assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun `the icons left on screen are spread out again when a recording starts`() {
+        // Arrange
+        sut.layoutUI()
+        sut.showGUI()
+        val before = topIconMargins()
+
+        // Act: what happens when a recording starts, which hides some icons
+        sut.showGUI(show = false, isVideo = true)
+        val duringRecording = topIconMargins()
+
+        // Assert
+        assertTrue("no icon was hidden", duringRecording.size < before.size)
+        sut.layoutUI()
+        assertEquals(topIconMargins(), duringRecording)
+    }
+
+    private fun openExposureControls() {
+        controller.start() // the back button handlers only work from then on
+        startPreviewInBackground().onStarted()
+        activity.preview.javaClass.getDeclaredField("exposures").apply { isAccessible = true }
+            .set(activity.preview, listOf("-1", "0", "1"))
+        sut.toggleExposureUI()
+    }
+
+    /** The margins of the visible icons in the row at the top. */
+    private fun topIconMargins(): Map<Int, List<Int>> =
+        listOf(R.id.settings, R.id.popup, R.id.exposure).map { activity.findViewById<View>(it) }
+            .filter { it.visibility == View.VISIBLE }
+            .associate { view ->
+                val params = view.layoutParams as ViewGroup.MarginLayoutParams
+                view.id to listOf(params.leftMargin, params.topMargin, params.rightMargin, params.bottomMargin)
+            }
 
     /** Opens a camera whose preview is still starting; returns how the camera reports the result. */
     private fun startPreviewInBackground(): CameraController.PreviewStartCallback {

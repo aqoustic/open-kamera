@@ -24,7 +24,6 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.location.Location
 import android.net.Uri
 import android.os.BatteryManager
@@ -62,6 +61,8 @@ import com.hightechif.openkamera.ui.renderers.GridOverlayRenderer
 import com.hightechif.openkamera.ui.renderers.GyroTargetOverlayRenderer
 import com.hightechif.openkamera.ui.renderers.HistogramOverlayRenderer
 import com.hightechif.openkamera.ui.renderers.HorizonAngleOverlayRenderer
+import com.hightechif.openkamera.ui.renderers.StatusIconSettings
+import com.hightechif.openkamera.ui.renderers.RendererUtils
 import com.hightechif.openkamera.ui.renderers.TelemetryHudOverlayRenderer
 import com.hightechif.openkamera.utils.MyDebug
 import com.hightechif.openkamera.utils.PostProcessing
@@ -188,12 +189,6 @@ class DrawPreview(mainActivity: MainActivity, applicationInterface: MyApplicatio
 
     // for testing:
     private var storedHasStampPref: Boolean = false
-    private var isRawPref = false // whether in RAW+JPEG or RAW only mode
-    private var isRawOnlyPref = false // whether in RAW only mode
-    private var isFaceDetectionPref = false
-    private var isAudioEnabledPref = false
-    private var isHighSpeed = false
-    private var captureRateFactor = 0f
     private var storedAutoStabilisePref: Boolean = false
     private var preferenceGridPref: String? = null
     private var ghostImagePref: String? = null
@@ -211,7 +206,7 @@ class DrawPreview(mainActivity: MainActivity, applicationInterface: MyApplicatio
     private var wantPreShots = false
 
     // avoid doing things that allocate memory every frame!
-    private val p = Paint()
+    private val p = RendererUtils.overlayPaint()
     private val drawRect = RectF()
     private val guiLocation = IntArray(2)
     private val scaleFont: Float // SP scaling
@@ -243,13 +238,16 @@ class DrawPreview(mainActivity: MainActivity, applicationInterface: MyApplicatio
     private val thumbnailAnimSrcRect = RectF()
     private val thumbnailAnimDstRect = RectF()
     private val thumbnailAnimMatrix = Matrix()
-    private var lastThumbnailIsVideo = false // whether thumbnail is for video
 
     private var showLastImage = false // whether to show the last image as part of "pause preview"
     private val lastImageSrcRect = RectF()
     private val lastImageDstRect = RectF()
     private val lastImageMatrix = Matrix()
-    private var allowGhostLastImage = false // whether to allow ghosting the last image
+
+    private var videoMaxAmp = 0 // how loud the sound of the video is, from 0 to 32767
+    private var videoMaxAmpPrev2 = 0
+    private var videoMaxAmpPeak = 0
+    private var lastVideoMaxAmpTime: Long = 0
 
     private var aeStartedScanningMs: Long = -1 // time when ae started scanning
 
@@ -300,9 +298,6 @@ class DrawPreview(mainActivity: MainActivity, applicationInterface: MyApplicatio
 
         // n.b., don't call updateSettings() here, as it may rely on things that aren't yet initialize (e.g., the preview)
         // see testHDRRestart
-        p.isAntiAlias = true
-        p.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        p.strokeCap = Paint.Cap.ROUND
         scaleDp = context.resources.displayMetrics.density
         scaleFont = context.resources.displayMetrics.scaledDensity
         this.strokeWidth = (1.0f * scaleDp + 0.5f) // convert dps to pixels
@@ -409,9 +404,7 @@ class DrawPreview(mainActivity: MainActivity, applicationInterface: MyApplicatio
         }
         val oldThumbnail = this.lastThumbnail
         this.lastThumbnail = thumbnail
-        this.lastThumbnailIsVideo = isVideo
-        this.allowGhostLastImage = true
-        effectOverlayRenderer.setLastThumbnail(thumbnail)
+        effectOverlayRenderer.setLastThumbnail(thumbnail, isVideo)
         oldThumbnail?.recycle()
     }
 
@@ -435,13 +428,11 @@ class DrawPreview(mainActivity: MainActivity, applicationInterface: MyApplicatio
 
     fun allowGhostImage() {
         if (MyDebug.LOG) Log.d(TAG, "allowGhostImage")
-        if (lastThumbnail != null) this.allowGhostLastImage = true
         effectOverlayRenderer.allowGhostImage()
     }
 
     fun clearGhostImage() {
         if (MyDebug.LOG) Log.d(TAG, "clearGhostImage")
-        this.allowGhostLastImage = false
         effectOverlayRenderer.clearGhostImage()
     }
 
@@ -618,15 +609,6 @@ class DrawPreview(mainActivity: MainActivity, applicationInterface: MyApplicatio
         immersiveModeEverythingPref = immersiveMode == "immersive_mode_everything"
 
         storedHasStampPref = applicationInterface.stampPref == "preference_stamp_yes"
-        isRawPref =
-            applicationInterface.getRawPref() !== ApplicationInterface.RawPref.RAWPREF_JPEG_ONLY
-        isRawOnlyPref = applicationInterface.isRawOnly
-        isFaceDetectionPref = applicationInterface.getFaceDetectionPref()
-        isAudioEnabledPref = applicationInterface.getRecordAudioPref()
-
-        isHighSpeed = applicationInterface.fpsIsHighSpeed()
-        captureRateFactor = applicationInterface.getVideoCaptureRateFactor()
-
         storedAutoStabilisePref = applicationInterface.autoStabilisePref
 
         preferenceGridPref = sharedPreferences.getString(
@@ -755,6 +737,19 @@ class DrawPreview(mainActivity: MainActivity, applicationInterface: MyApplicatio
         focusPeakingColorPref = focusPeakingColor.toColorInt()
 
         wantPreShots = applicationInterface.getPreShotsPref(photoMode)
+
+        drawPreviewContext.statusIcons = StatusIconSettings(
+            photoMode = photoMode,
+            isRaw = applicationInterface.getRawPref() !== ApplicationInterface.RawPref.RAWPREF_JPEG_ONLY,
+            isRawOnly = applicationInterface.isRawOnly,
+            isFaceDetection = applicationInterface.getFaceDetectionPref(),
+            isAutoStabilise = storedAutoStabilisePref,
+            hasPhotoStamp = storedHasStampPref,
+            isAudioEnabled = applicationInterface.getRecordAudioPref(),
+            captureRateFactor = applicationInterface.getVideoCaptureRateFactor(),
+            isHighSpeed = applicationInterface.fpsIsHighSpeed(),
+            isPreShots = wantPreShots
+        )
 
         lastViewAnglesTime = 0 // force view angles to be recomputed
         lastTakePhotoTopTime = 0 // force takePhotoTop to be recomputed
@@ -889,6 +884,47 @@ class DrawPreview(mainActivity: MainActivity, applicationInterface: MyApplicatio
     /** This includes drawing of the UI that requires the canvas to be rotated according to the preview's
      * current UI rotation.
      */
+    /** Draws how loud the sound of the video is, with a line at the last peak. */
+    private fun drawAudioLevel(canvas: Canvas, y: Int, timeMs: Long) {
+        // don't read this too often, as it's the loudest sound since the last call
+        if (timeMs > lastVideoMaxAmpTime + 50) {
+            val videoMaxAmpPrev1 = videoMaxAmpPrev2
+            videoMaxAmpPrev2 = videoMaxAmp
+            videoMaxAmp = mainActivity.preview.maxAmplitude
+            lastVideoMaxAmpTime = timeMs
+            if (videoMaxAmpPrev2 > videoMaxAmpPrev1 && videoMaxAmpPrev2 > videoMaxAmp) {
+                // new peak
+                videoMaxAmpPeak = videoMaxAmpPrev2
+            }
+        }
+
+        val width = (160 * scaleDp + 0.5f).toInt() // convert dps to pixels
+        val height = (10 * scaleDp + 0.5f).toInt() // convert dps to pixels
+        val left = (canvas.width - width) / 2.0f
+        val top = y.toFloat()
+        val right = left + width
+        val bottom = top + height
+        val levelX = left + (videoMaxAmp / 32767.0f).coerceIn(0.0f, 1.0f) * width
+
+        p.color = Color.WHITE
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = strokeWidth
+        canvas.drawRect(left, top, right, bottom, p)
+        p.style = Paint.Style.FILL
+        canvas.drawRect(left, top, levelX, bottom, p)
+        if (levelX < right) {
+            p.color = Color.BLACK
+            p.alpha = 64
+            canvas.drawRect(levelX + 1, top, right, bottom, p)
+            p.alpha = 255
+        }
+        if (videoMaxAmpPeak > videoMaxAmp) {
+            val peakX = left + (videoMaxAmpPeak / 32767.0f).coerceIn(0.0f, 1.0f) * width
+            p.color = Color.YELLOW
+            canvas.drawLine(peakX, top, peakX, bottom, p)
+        }
+    }
+
     private fun drawCenterViewfinderText(canvas: Canvas, deviceUiRotation: Int, timeMs: Long) {
         val preview: Preview = mainActivity.preview
         val cameraController: CameraController? = preview.cameraController
@@ -1177,6 +1213,10 @@ class DrawPreview(mainActivity: MainActivity, applicationInterface: MyApplicatio
                     )
                     pixelsOffsetY += textY
                 }
+                if (showVideoMaxAmpPref && !preview.isVideoRecordingPaused) {
+                    pixelsOffsetY += textY // allow extra space
+                    drawAudioLevel(canvas, textBaseY - pixelsOffsetY, timeMs)
+                }
             } else if (takingPicture && captureStarted && !isPreviewPaused) {
                 if (cameraController.isCapturingBurst) {
                     val nBurstTaken: Int = cameraController.nBurstTaken + 1
@@ -1429,6 +1469,10 @@ class DrawPreview(mainActivity: MainActivity, applicationInterface: MyApplicatio
                 mainActivity.mainUI.setFocusSeekbarsRotation()
             }
         }
+
+        drawPreviewContext.infoStartX = topX
+        drawPreviewContext.infoStartY = topY
+        drawPreviewContext.infoBottomY = textBaseY
 
         canvas.restore()
     }
@@ -1778,19 +1822,9 @@ class DrawPreview(mainActivity: MainActivity, applicationInterface: MyApplicatio
             deviceUiRotation = getRotationFromSystemOrientation(systemOrientation)
         }
 
-        if (cameraController != null && takingPicture && !frontScreenFlash && takePhotoBorderPref) {
-            p.color = Color.WHITE
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = strokeWidth
-            val thisStrokeWidth = (5.0f * scaleDp + 0.5f) // convert dps to pixels
-            p.strokeWidth = thisStrokeWidth
-            canvas.drawRect(0.0f, 0.0f, canvas.width.toFloat(), canvas.height.toFloat(), p)
-            p.style = Paint.Style.FILL // reset
-            p.strokeWidth = strokeWidth // reset
-        }
         hasAutoStabiliseCrop = false
         if (cameraController != null && !preview.isPreviewPaused && storedAutoStabilisePref && preview.hasLevelAngleStable() && !preview.isVideo) {
-            var autoStabiliseLevelAngle = preview.origLevelAngle
+            var autoStabiliseLevelAngle = preview.levelAngle
             while (autoStabiliseLevelAngle < -90) autoStabiliseLevelAngle += 180.0
             while (autoStabiliseLevelAngle > 90) autoStabiliseLevelAngle -= 180.0
             val levelAngleRadAbs = abs(Math.toRadians(autoStabiliseLevelAngle))
@@ -1830,7 +1864,20 @@ class DrawPreview(mainActivity: MainActivity, applicationInterface: MyApplicatio
         drawPreviewContext.hasAutoStabiliseCrop = hasAutoStabiliseCrop
         drawPreviewContext.autoStabiliseCrop[0] = autoStabiliseCrop[0]
         drawPreviewContext.autoStabiliseCrop[1] = autoStabiliseCrop[1]
+        drawPreviewContext.showTakePhotoBorder =
+            cameraController != null && takingPicture && !frontScreenFlash && takePhotoBorderPref
+        drawPreviewContext.frontScreenFlash = frontScreenFlash
         drawPreviewContext.previewSizeWysiwygPref = previewSizeWysiwygPref
+
+        if (drawPreviewContext.showTakePhotoBorder && !hasAutoStabiliseCrop) {
+            // with auto-level, HorizonAngleOverlayRenderer draws the border, so that it turns with the auto-level frame
+            p.color = Color.WHITE
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = drawPreviewContext.takePhotoBorderStrokeWidth
+            canvas.drawRect(0.0f, 0.0f, canvas.width.toFloat(), canvas.height.toFloat(), p)
+            p.style = Paint.Style.FILL // reset
+            p.strokeWidth = strokeWidth // reset
+        }
 
         gridOverlayRenderer.draw(canvas, drawPreviewContext, timeMs)
 
@@ -1840,11 +1887,14 @@ class DrawPreview(mainActivity: MainActivity, applicationInterface: MyApplicatio
 
         doThumbnailAnimation(canvas, timeMs)
 
+        // must be before telemetryHudRenderer, as this finds where the information in the corner can start
+        drawCenterViewfinderText(canvas, deviceUiRotation, timeMs)
+
         telemetryHudRenderer.draw(canvas, drawPreviewContext, timeMs)
 
-        histogramOverlayRenderer.draw(canvas, drawPreviewContext, timeMs)
-
-        drawCenterViewfinderText(canvas, deviceUiRotation, timeMs)
+        if (!showLastImage) {
+            histogramOverlayRenderer.draw(canvas, drawPreviewContext, timeMs)
+        }
 
         horizonAngleOverlayRenderer.draw(canvas, drawPreviewContext, timeMs)
 

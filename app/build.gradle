@@ -14,8 +14,8 @@ android {
         applicationId "com.hightechif.openkamera"
         minSdk 23
         targetSdk 36
-        versionCode 96
-        versionName "1.56.2"
+        versionCode 98
+        versionName "1.57.1"
 
         testApplicationId "com.hightechif.openkamera.test"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

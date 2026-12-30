@@ -31,7 +31,7 @@ import kotlin.math.tan
  */
 class GyroTargetOverlayRenderer(context: Context) : OverlayRenderer {
 
-    private val p = Paint()
+    private val p = RendererUtils.overlayPaint()
     private val iconDest = Rect()
 
     private var enableGyroTargetSpot = false

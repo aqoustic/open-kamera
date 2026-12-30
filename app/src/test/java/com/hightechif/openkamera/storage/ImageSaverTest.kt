@@ -64,6 +64,19 @@ class ImageSaverTest {
     }
 
     @Test
+    fun `saveImageJpeg stops the saving indicator when another app gets the photo without a file`() {
+        // Arrange
+        val sut = imageSaver(insert = { savedUri })
+
+        // Act
+        sut.saveJpeg(imageCaptureIntent = true)
+
+        // Assert
+        assertEquals(emptyList<String>(), savedNames)
+        assertEquals(listOf(true, false), savingIndicator)
+    }
+
+    @Test
     fun `saveImageJpeg reports the failure when MediaStore returns no uri`() {
         // Arrange
         val sut = imageSaver(insert = { null })
@@ -346,7 +359,11 @@ class ImageSaverTest {
         waitUntilDone()
     }
 
-    private fun ImageSaver.saveJpeg(forceSuffix: Boolean = false, suffixOffset: Int = 0) {
+    private fun ImageSaver.saveJpeg(
+        forceSuffix: Boolean = false,
+        suffixOffset: Int = 0,
+        imageCaptureIntent: Boolean = false
+    ) {
         saveImageJpeg(
             doInBackground = true,
             processType = ImageSaver.Request.ProcessType.NORMAL,
@@ -355,7 +372,7 @@ class ImageSaverTest {
             saveExpo = false,
             images = mutableListOf(ByteArray(64)),
             preshotBitmaps = null,
-            imageCaptureIntent = false,
+            imageCaptureIntent = imageCaptureIntent,
             imageCaptureIntentUri = null,
             usingCamera2 = true,
             usingCameraExtensions = false,

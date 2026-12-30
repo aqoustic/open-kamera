@@ -14,6 +14,7 @@ import com.hightechif.openkamera.SystemOrientation
 import com.hightechif.openkamera.cameracontroller.CameraController
 import com.hightechif.openkamera.preferences.PreferenceKeys
 import com.hightechif.openkamera.preview.Preview
+import com.hightechif.openkamera.ui.renderers.RendererUtils.resetToOverlayStyle
 import kotlin.math.abs
 
 /**
@@ -21,7 +22,7 @@ import kotlin.math.abs
  */
 class CropGuideOverlayRenderer : OverlayRenderer {
 
-    private val p = Paint()
+    private val p = RendererUtils.overlayPaint()
 
     override fun draw(canvas: Canvas, context: DrawPreviewContext, timeMs: Long) {
         val preview: Preview = context.preview
@@ -59,7 +60,7 @@ class CropGuideOverlayRenderer : OverlayRenderer {
                     }
 
                     if (abs(previewAspectRatio - cropRatio) > 1.0e-5) {
-                        p.reset()
+                        p.resetToOverlayStyle()
                         p.style = Paint.Style.FILL
                         p.color = Color.rgb(0, 0, 0)
                         p.alpha = RendererUtils.CROP_SHADING_ALPHA

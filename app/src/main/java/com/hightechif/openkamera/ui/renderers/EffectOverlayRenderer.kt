@@ -11,20 +11,20 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
-import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import com.hightechif.openkamera.cameracontroller.CameraController
 import com.hightechif.openkamera.preferences.PreferenceKeys
 import com.hightechif.openkamera.preview.Preview
+import com.hightechif.openkamera.ui.renderers.RendererUtils.resetToOverlayStyle
 
 /**
  * Renders real-time camera visual effects (zebra stripes, focus peaking) and ghost image overlays.
  */
 class EffectOverlayRenderer : OverlayRenderer {
 
-    private val p = Paint()
+    private val p = RendererUtils.overlayPaint()
     private val lastImageSrcRect = RectF()
     private val lastImageDstRect = RectF()
     private val lastImageMatrix = Matrix()
@@ -34,6 +34,7 @@ class EffectOverlayRenderer : OverlayRenderer {
     private var ghostImageAlpha: Int = 127
     private var ghostSelectedImageBitmap: Bitmap? = null
     private var lastThumbnail: Bitmap? = null
+    private var lastThumbnailIsVideo: Boolean = false
     private var showLastImage: Boolean = false
     private var allowGhostImage: Boolean = false
 
@@ -53,8 +54,11 @@ class EffectOverlayRenderer : OverlayRenderer {
         this.ghostSelectedImageBitmap = bitmap
     }
 
-    fun setLastThumbnail(thumbnail: Bitmap?) {
+    /** Sets the thumbnail of the photo or video just taken. This also allows the ghost image again. */
+    fun setLastThumbnail(thumbnail: Bitmap?, isVideo: Boolean) {
         this.lastThumbnail = thumbnail
+        this.lastThumbnailIsVideo = isVideo
+        this.allowGhostImage = true
     }
 
     fun showLastImage() {
@@ -81,7 +85,7 @@ class EffectOverlayRenderer : OverlayRenderer {
         get() = ghostImagePref == "preference_ghost_image_selected" && ghostSelectedImageBitmap != null
 
     val shouldRenderThumbnailOverlay: Boolean
-        get() = lastThumbnail != null && (showLastImage || isGhostLastImageActive)
+        get() = lastThumbnail != null && !lastThumbnailIsVideo && (showLastImage || isGhostLastImageActive)
 
     fun allowGhostImage() {
         this.allowGhostImage = true
@@ -154,18 +158,21 @@ class EffectOverlayRenderer : OverlayRenderer {
         val cameraController = preview.cameraController
         val uiRotation = preview.uIRotation
 
-        p.reset()
+        p.resetToOverlayStyle()
 
         // Ghost image or last photo playback
-        val isGhostLastImage = allowGhostImage && ghostImagePref == "preference_ghost_image_last"
-        val isGhostSelectedImage = ghostImagePref == "preference_ghost_image_selected" && ghostSelectedImageBitmap != null
+        // n.b., don't draw a ghost image during the front screen flash, as that would make the flash less bright
+        val allowGhost = !context.frontScreenFlash
 
-        if (cameraController != null && lastThumbnail != null && (showLastImage || isGhostLastImage)) {
+        if (cameraController != null && shouldRenderThumbnailOverlay && (showLastImage || allowGhost)) {
+            if (showLastImage) {
+                canvas.drawColor(Color.BLACK) // in case the image doesn't cover the canvas (due to different aspect ratios)
+            }
             setLastImageMatrix(canvas, lastThumbnail!!, uiRotation, !showLastImage, context)
             if (!showLastImage) p.alpha = ghostImageAlpha
             canvas.drawBitmap(lastThumbnail!!, lastImageMatrix, p)
             if (!showLastImage) p.alpha = 255
-        } else if (cameraController != null && isGhostSelectedImage && ghostSelectedImageBitmap != null) {
+        } else if (cameraController != null && isGhostSelectedImageActive && allowGhost) {
             setLastImageMatrix(canvas, ghostSelectedImageBitmap!!, uiRotation, true, context)
             p.alpha = ghostImageAlpha
             canvas.drawBitmap(ghostSelectedImageBitmap!!, lastImageMatrix, p)

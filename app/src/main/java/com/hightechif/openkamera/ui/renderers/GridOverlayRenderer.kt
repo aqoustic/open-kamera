@@ -16,6 +16,7 @@ import androidx.core.graphics.withSave
 import com.hightechif.openkamera.cameracontroller.CameraController
 import com.hightechif.openkamera.preferences.PreferenceKeys
 import com.hightechif.openkamera.preview.Preview
+import com.hightechif.openkamera.ui.renderers.RendererUtils.resetToOverlayStyle
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -25,7 +26,7 @@ import kotlin.math.sin
  */
 class GridOverlayRenderer : OverlayRenderer {
 
-    private val p = Paint()
+    private val p = RendererUtils.overlayPaint()
     private val drawRect = RectF()
     private var preferenceGridPref: String? = null
 
@@ -62,6 +63,7 @@ class GridOverlayRenderer : OverlayRenderer {
         if (context.hasAutoStabiliseCrop) {
             w2 = context.autoStabiliseCrop[0]
             h2 = context.autoStabiliseCrop[1]
+            // not preview.levelAngle, as grids such as the golden spiral must keep their orientation
             var levelAngle = preview.origLevelAngle
             val rotation = context.mainActivity.getDisplayRotation(false)
             when (rotation) {
@@ -80,13 +82,17 @@ class GridOverlayRenderer : OverlayRenderer {
                 }
                 Surface.ROTATION_0 -> {}
             }
+            if (preview.currentOrientation == 90 || preview.currentOrientation == 270) {
+                // the size of the auto-level frame is for how the phone is held, unlike the angle used here
+                w2 = h2.also { h2 = w2 }
+            }
             canvas.save()
             canvas.rotate(-levelAngle.toFloat(), canvas.width / 2.0f, canvas.height / 2.0f)
             canvas.translate((canvas.width - w2) / 2.0f, (canvas.height - h2) / 2.0f)
             canvasRotated = true
         }
 
-        p.reset()
+        p.resetToOverlayStyle()
         p.strokeWidth = context.strokeWidth
 
         when (gridKey) {

@@ -19,7 +19,7 @@ import com.hightechif.openkamera.preview.Preview
  */
 class FocusFaceOverlayRenderer : OverlayRenderer {
 
-    private val p = Paint()
+    private val p = RendererUtils.overlayPaint()
     private var continuousFocusMoving = false
     private var continuousFocusMovingMs: Long = 0
     private var takingPicture = false

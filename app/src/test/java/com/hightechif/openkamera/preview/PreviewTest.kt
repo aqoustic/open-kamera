@@ -225,6 +225,23 @@ class PreviewTest {
     }
 
     @Test
+    fun `leaving the app in video mode does not ask the camera for its focus mode`() {
+        // Arrange: the old camera API can crash when it is asked for its parameters at this moment
+        val camera = mockk<CameraController>(relaxed = true)
+        every { camera.focusIsVideo() } throws RuntimeException("getParameters failed (empty parameters)")
+        sut.cameraController = camera
+        setField("supportedFocusValues", listOf("focus_mode_auto", "focus_mode_continuous_video"))
+        setField("isVideo", true)
+        setField("appIsPaused", false)
+
+        // Act
+        sut.onPause()
+
+        // Assert
+        verify(exactly = 0) { camera.focusIsVideo() }
+    }
+
+    @Test
     fun `the preview is starting until the camera reports that it has started`() {
         // Arrange
         val camera = SlowPreviewCamera()

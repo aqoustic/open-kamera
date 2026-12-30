@@ -21,7 +21,7 @@ import kotlin.math.max
  */
 class HistogramOverlayRenderer : OverlayRenderer {
 
-    private val p = Paint()
+    private val p = RendererUtils.overlayPaint()
     private val iconDest = Rect()
     private val path = Path()
     private val tempHistogramChannel = IntArray(256)
@@ -46,26 +46,13 @@ class HistogramOverlayRenderer : OverlayRenderer {
         val histogramHeight = (RendererUtils.HISTOGRAM_HEIGHT_DP * scaleDp + 0.5f).toInt()
 
         val flashPadding = (1 * context.scaleFont + 0.5f).toInt()
-        val topX = (context.dpToPx(16f)).toInt()
-        val topY = (context.dpToPx(16f)).toInt()
-
-        var locationX = topX - flashPadding
-        var locationY = topY
-
-        val uiRotation = preview.uIRotation
-        if (uiRotation == 90 || uiRotation == 270) {
-            val diff = canvas.width - canvas.height
-            locationX += diff / 2
-            locationY -= diff / 2
+        // below the text and the status icons
+        val locationX = if (context.deviceUiRotation == 180) {
+            context.belowInfoX - histogramWidth
+        } else {
+            context.belowInfoX - 2 * flashPadding
         }
-
-        if (context.deviceUiRotation == 90) {
-            locationY = canvas.height - locationY - (20 * context.scaleFont + 0.5f).toInt()
-        }
-
-        if (context.deviceUiRotation == 180) {
-            locationX = canvas.width - locationX - histogramWidth + flashPadding
-        }
+        val locationY = context.belowInfoY
 
         iconDest[locationX, locationY, locationX + histogramWidth] = locationY + histogramHeight
         if (context.deviceUiRotation == 90) {

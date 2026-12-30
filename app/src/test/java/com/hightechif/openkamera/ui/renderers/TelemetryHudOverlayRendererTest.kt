@@ -9,15 +9,12 @@ package com.hightechif.openkamera.ui.renderers
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Canvas
-import android.graphics.Paint
 import com.hightechif.openkamera.MainActivity
 import com.hightechif.openkamera.MyApplicationInterface
 import com.hightechif.openkamera.cameracontroller.CameraController
-import com.hightechif.openkamera.preferences.PreferenceKeys
 import com.hightechif.openkamera.preview.Preview
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -68,29 +65,6 @@ class TelemetryHudOverlayRendererTest {
     @Test
     fun setExtraOSDValues_storesValuesCorrectly() {
         renderer.setExtraOSDValues("Depth: 12m", "Temp: 22C")
-    }
-
-    @Test
-    fun draw_audioMeter_drawsWhenVideoRecordingAndAmpEnabled() {
-        every { mockSharedPrefs.getBoolean(PreferenceKeys.SHOW_VIDEO_MAX_AMP_PREFERENCE_KEY, false) } returns true
-        every { mockPreview.isVideoRecording } returns true
-        every { mockPreview.isVideoRecordingPaused } returns false
-        every { mockPreview.maxAmplitude } returns 16384 // ~50% amplitude
-        every { mockCanvas.width } returns 1080
-        every { mockCanvas.height } returns 1920
-
-        renderer.draw(mockCanvas, drawContext, 1000L)
-
-        // Verifies audio meter stroke frame and fill meter are drawn
-        verify(atLeast = 1) {
-            mockCanvas.drawRect(
-                any<Float>(),
-                any<Float>(),
-                any<Float>(),
-                any<Float>(),
-                any<Paint>()
-            )
-        }
     }
 
     @Test

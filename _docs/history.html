@@ -47,6 +47,28 @@
 <p>&lt; <small><a href="index.html">Main Page.</a></small></p>
 
 <pre>
+Version 1.57.1 (2026/12/16)
+
+UPDATED Open Camera 1.57.1 targets Android 17. Open Kamera still targets Android 16.
+
+Version 1.57 (2026/12/01)
+
+FIXED   Catch SecurityException crash from gallery.
+FIXED   ANR from touching to focus if preview is slow to start.
+FIXED   ANR from clicking switch multi camera button with Camera2 API when camera is opening in
+        background.
+FIXED   ANR on some devices when stopping video (due to trying to create video thumbnail).
+FIXED   ANR on some devices in onPause from releasing SoundPool.
+FIXED   Correct display of auto-level indicator in landscape orientation.
+ADDED   Display on-screen icon if preview shots is enabled.
+UPDATED New wheels for manual exposure controls instead of seekbars.
+UPDATED Back button closes exposure UI if open.
+UPDATED Re-layout icons when video recording starts, for icons that are hidden during video
+        recording.
+UPDATED Border effect for taking photos is now shown rotated when auto-level is enabled.
+UPDATED Photos no longer save on UI thread when Open Kamera is called via another application's
+        intent.
+
 Version 1.56.2 (2026/05/27)
 
 FIXED   Catch IllegalArgumentException from setRepeatingRequest() for Camera2 API.

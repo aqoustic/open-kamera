@@ -20,6 +20,7 @@ import com.hightechif.openkamera.MyApplicationInterface.PhotoMode
 import com.hightechif.openkamera.cameracontroller.CameraController
 import com.hightechif.openkamera.preferences.PreferenceKeys
 import com.hightechif.openkamera.preview.Preview
+import com.hightechif.openkamera.ui.renderers.RendererUtils.resetToOverlayStyle
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -30,7 +31,7 @@ import kotlin.math.tan
  */
 class HorizonAngleOverlayRenderer : OverlayRenderer {
 
-    private val p = Paint()
+    private val p = RendererUtils.overlayPaint()
     private val drawRect = RectF()
 
     private var showAngleLinePref = false
@@ -137,7 +138,8 @@ class HorizonAngleOverlayRenderer : OverlayRenderer {
             val lineAlpha = 160
             val hthickness = (0.5f * context.scaleDp + 0.5f)
             val shadowRadius = max(hthickness.toDouble(), 1.0).toFloat()
-            p.reset()
+            p.resetToOverlayStyle()
+            p.textSize = 16 * context.scaleFont + 0.5f // same as the text in the corner
             p.style = Paint.Style.FILL
 
             if (actualShowAngleLinePref && preview.hasLevelAngleStable()) {
@@ -290,7 +292,7 @@ class HorizonAngleOverlayRenderer : OverlayRenderer {
             val right = (canvas.width + w2) / 2.0f
             val bottom = (canvas.height + h2) / 2.0f
 
-            val levelAngle = preview.origLevelAngle
+            val levelAngle = preview.levelAngle
 
             canvas.withRotation(-levelAngle.toFloat(), cx.toFloat(), cy.toFloat()) {
                 val oDist = sqrt((width * width + height * height).toDouble()).toFloat()
@@ -310,6 +312,10 @@ class HorizonAngleOverlayRenderer : OverlayRenderer {
                 p.color = if (isLevel) angleHighlightColorPref else Color.WHITE
                 p.style = Paint.Style.STROKE
                 p.strokeWidth = context.strokeWidth
+                if (context.showTakePhotoBorder) {
+                    p.color = Color.WHITE
+                    p.strokeWidth = context.takePhotoBorderStrokeWidth
+                }
 
                 drawRect(left, top, right, bottom, p)
             }

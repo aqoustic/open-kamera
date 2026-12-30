@@ -1652,7 +1652,10 @@ class ImageSaver internal constructor(val mainActivity: MainActivity) {
                             Intent("inline-data").putExtra("data", bitmapVar)
                         )
                     }
-                    mainActivity.finish()
+                    mainActivity.runOnUiThread { mainActivity.finish() }
+                    mainActivity.savingImage(false)
+                    // return now, as the code below would recycle the bitmap that the other app is about to receive
+                    return true
                 }
             } else if (storageUtils.isUsingSAF) {
                 saveUri = storageUtils.createOutputMediaFileSAF(
@@ -1805,7 +1808,7 @@ class ImageSaver internal constructor(val mainActivity: MainActivity) {
                 if (request.imageCaptureIntent) {
                     if (MyDebug.LOG) Log.d(TAG, "finish activity due to being called from intent")
                     mainActivity.setResult(Activity.RESULT_OK)
-                    mainActivity.finish()
+                    mainActivity.runOnUiThread { mainActivity.finish() }
                 }
 
                 if (saveUri != null) {

@@ -114,6 +114,7 @@ import com.hightechif.openkamera.ui.CameraUiEvent
 import com.hightechif.openkamera.ui.CameraViewModel
 import com.hightechif.openkamera.ui.DrawPreview
 import com.hightechif.openkamera.ui.FolderChooserDialog
+import com.hightechif.openkamera.ui.HorizontalWheelView
 import com.hightechif.openkamera.ui.MainUI
 import com.hightechif.openkamera.ui.ManualSeekbars
 import com.hightechif.openkamera.ui.SettingsViewModel
@@ -334,13 +335,6 @@ abstract class MainActivityLegacyGlue : AppCompatActivity(),
     private var hasCachedDisplayRotation = false
     private var cachedDisplayRotationTimeMs: Long = 0
     private var cachedDisplayRotation = 0
-
-    // mapping from exposureSeekbar progress value to preview exposure compensation
-    var exposureSeekbarValues: MutableList<Int>? = null
-
-    // index in exposureSeekbarValues that maps to zero preview exposure compensation
-    var exposureSeekbarProgressZero: Int = 0
-        private set
 
 
     fun initLegacy(savedInstanceState: Bundle?, debugTime: Long = 0) {
@@ -706,6 +700,8 @@ abstract class MainActivityLegacyGlue : AppCompatActivity(),
         // handle on back behaviour
         popupOnBackPressedCallback = PopupOnBackPressedCallback(false)
         onBackPressedDispatcher.addCallback(this, popupOnBackPressedCallback)
+        exposureOnBackPressedCallback = ExposureOnBackPressedCallback(false)
+        onBackPressedDispatcher.addCallback(this, exposureOnBackPressedCallback)
         pausePreviewOnBackPressedCallback = PausePreviewOnBackPressedCallback(false)
         onBackPressedDispatcher.addCallback(this, pausePreviewOnBackPressedCallback)
         screenLockOnBackPressedCallback = ScreenLockOnBackPressedCallback(false)
@@ -1362,49 +1358,14 @@ abstract class MainActivityLegacyGlue : AppCompatActivity(),
     }
 
     fun changeExposure(change: Int) {
-        var newChange = change
         if (preview.supportsExposures()) {
-            if (exposureSeekbarValues != null) {
-                val seekBar = this.findViewById<SeekBar>(R.id.exposure_seekbar)
-                val progress = seekBar.progress
-                var newProgress = progress + newChange
-                val currentExposure = getExposureSeekbarValue(progress)
-                if (newProgress < 0 || newProgress > exposureSeekbarValues!!.size - 1) {
-                    // skip
-                } else if (getExposureSeekbarValue(newProgress) == 0 && currentExposure != 0) {
-                    // snap to the central repeated zero
-                    newProgress = exposureSeekbarProgressZero
-                    newChange = newProgress - progress
-                } else {
-                    // skip over the repeated zeroes
-                    while (newProgress > 0 && newProgress < exposureSeekbarValues!!.size - 1 && getExposureSeekbarValue(
-                            newProgress
-                        ) == currentExposure
-                    ) {
-                        if (newChange > 0) newChange++
-                        else newChange--
-                        newProgress = progress + newChange
-                        if (MyDebug.LOG) Log.d(
-                            TAG,
-                            "skip over constant region: $newProgress"
-                        )
-                    }
-                }
-            }
-            mainUI.changeSeekbar(R.id.exposure_seekbar, newChange)
+            mainUI.changeWheel(R.id.exposure_wheel, change)
         }
-    }
-
-    /** Returns the exposure compensation corresponding to progress on the seekbar.
-     * Caller is responsible for checking that progress is within valid range.
-     */
-    fun getExposureSeekbarValue(progress: Int): Int {
-        return exposureSeekbarValues!![progress]
     }
 
     fun changeISO(change: Int) {
         if (preview.supportsISORange()) {
-            mainUI.changeSeekbar(R.id.iso_seekbar, change)
+            mainUI.changeWheel(R.id.iso_wheel, change)
         }
     }
 
@@ -2622,6 +2583,7 @@ abstract class MainActivityLegacyGlue : AppCompatActivity(),
         // close back handler callbacks (so back button is enabled again when going to settings) - in theory shouldn't be needed as all of these should
         // be disabled now, but just in case:
         this.enablePopupOnBackPressedCallback(false)
+        this.enableExposureOnBackPressedCallback(false)
         this.enablePausePreviewOnBackPressedCallback(false)
         this.enableScreenLockOnBackPressedCallback(false)
 
@@ -3252,6 +3214,23 @@ abstract class MainActivityLegacyGlue : AppCompatActivity(),
             "enablePopupOnBackPressedCallback: $enabled"
         )
         popupOnBackPressedCallback.isEnabled = enabled
+    }
+
+    private lateinit var exposureOnBackPressedCallback: ExposureOnBackPressedCallback
+
+    private inner class ExposureOnBackPressedCallback(enabled: Boolean) :
+        OnBackPressedCallback(enabled) {
+        override fun handleOnBackPressed() {
+            if (MyDebug.LOG) Log.d(TAG, "ExposureOnBackPressedCallback.handleOnBackPressed")
+            mainUI.closeExposureUI() // also disables this callback
+        }
+    }
+
+    fun enableExposureOnBackPressedCallback(enabled: Boolean) {
+        // onCreate() closes the exposure UI before it creates this callback
+        if (::exposureOnBackPressedCallback.isInitialized) {
+            exposureOnBackPressedCallback.isEnabled = enabled
+        }
     }
 
     private lateinit var pausePreviewOnBackPressedCallback: PausePreviewOnBackPressedCallback
@@ -5380,96 +5359,32 @@ abstract class MainActivityLegacyGlue : AppCompatActivity(),
         run {
             if (preview.supportsISORange()) {
                 if (MyDebug.LOG) Log.d(TAG, "set up iso")
-                val isoSeekBar = findViewById<SeekBar>(R.id.iso_seekbar)
-                isoSeekBar.setOnSeekBarChangeListener(null) // clear an existing listener - don't want to call the listener when setting up the progress bar to match the existing state
-                //setProgressSeekbarExponential(isoSeekBar, preview.minimumISO, preview.maximumISO, preview.cameraController.getISO())
-                manualSeekbars.setProgressSeekbarISO(
-                    isoSeekBar,
+                val isoWheel = findViewById<HorizontalWheelView>(R.id.iso_wheel)
+                isoWheel.onChangeListener = null // don't want to call the listener when setting up the wheel to match the existing state
+                manualSeekbars.setupISOWheel(
+                    isoWheel,
                     preview.minimumISO.toLong(),
                     preview.maximumISO.toLong(),
                     preview.cameraController!!.iSO.toLong()
                 )
-                isoSeekBar.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
-                    private var lastHapticTime: Long = 0
-
-                    override fun onProgressChanged(
-                        seekBar: SeekBar,
-                        progress: Int,
-                        fromUser: Boolean
-                    ) {
-                        if (MyDebug.LOG) Log.d(
-                            TAG,
-                            "iso seekbar onProgressChanged: $progress"
-                        )
-                        /*double frac = progress/(double)iso_seek_bar.getMax()
-                        if( MyDebug.LOG )
-                            Log.d(TAG, "exposureTime frac: " + frac)
-                        double scaling = MainActivity.seekbarScaling(frac)
-                        if( MyDebug.LOG )
-                            Log.d(TAG, "exposureTime scaling: " + scaling)
-                        int minIso = preview.minimumISO
-                        int maxIso = preview.maximumISO
-                        int iso = minIso + (int)(scaling * (maxIso - minIso))*/
-                        /*int minIso = preview.minimumISO
-                        int maxIso = preview.maximumISO
-                        int iso = (int)exponentialScaling(frac, minIso, maxIso)*/
-                        // n.b., important to update even if fromUser==false (e.g., so this works when user changes ISO via clicking
-                        // the ISO buttons rather than moving the slider directly, see MainUI.setupExposureUI())
-                        preview.setISO(manualSeekbars.getISO(progress))
-                        mainUI.updateSelectedISOButton()
-                        if (fromUser) {
-                            lastHapticTime = performHapticFeedback(seekBar, lastHapticTime)
-                        }
-                    }
-
-                    override fun onStartTrackingTouch(seekBar: SeekBar) {
-                    }
-
-                    override fun onStopTrackingTouch(seekBar: SeekBar) {
-                    }
-                })
+                setWheelListener(isoWheel) { progress ->
+                    // also needed when it wasn't the user who moved the wheel, e.g. for the ISO buttons, see MainUI.setupExposureUI()
+                    preview.setISO(manualSeekbars.getISO(progress))
+                    mainUI.updateSelectedISOButton()
+                }
                 if (preview.supportsExposureTime()) {
                     if (MyDebug.LOG) Log.d(TAG, "set up exposure time")
-                    val exposureTimeSeekBar = findViewById<SeekBar>(R.id.exposure_time_seekbar)
-                    exposureTimeSeekBar.setOnSeekBarChangeListener(null) // clear an existing listener - don't want to call the listener when setting up the progress bar to match the existing state
-                    //setProgressSeekbarExponential(exposureTimeSeekBar, preview.minimumExposureTime, preview.maximumExposureTime, preview.cameraController.getExposureTime())
-                    manualSeekbars.setProgressSeekbarShutterSpeed(
-                        exposureTimeSeekBar,
+                    val exposureTimeWheel = findViewById<HorizontalWheelView>(R.id.exposure_time_wheel)
+                    exposureTimeWheel.onChangeListener = null
+                    manualSeekbars.setupShutterSpeedWheel(
+                        exposureTimeWheel,
                         preview.minimumExposureTime,
                         preview.maximumExposureTime,
                         preview.cameraController!!.exposureTime
-                    )
-                    exposureTimeSeekBar.setOnSeekBarChangeListener(object :
-                        OnSeekBarChangeListener {
-                        private var lastHapticTime: Long = 0
-
-                        override fun onProgressChanged(
-                            seekBar: SeekBar,
-                            progress: Int,
-                            fromUser: Boolean
-                        ) {
-                            if (MyDebug.LOG) Log.d(
-                                TAG,
-                                "exposure_time seekbar onProgressChanged: $progress"
-                            )
-                            /*double frac = progress/(double)exposure_time_seek_bar.getMax()
-                            if( MyDebug.LOG )
-                                Log.d(TAG, "exposureTime frac: " + frac)
-                            long minExposureTime = preview.minimumExposureTime
-                            long maxExposureTime = preview.maximumExposureTime
-                            long exposureTime = exponentialScaling(frac, minExposureTime, maxExposureTime)*/
-                            preview.setExposureTime(manualSeekbars.getExposureTime(progress))
-                            if (fromUser) {
-                                lastHapticTime = performHapticFeedback(seekBar, lastHapticTime)
-                            }
-                        }
-
-                        override fun onStartTrackingTouch(seekBar: SeekBar) {
-                        }
-
-                        override fun onStopTrackingTouch(seekBar: SeekBar) {
-                        }
-                    })
+                    ) { preview.getExposureTimeString(it, false) }
+                    setWheelListener(exposureTimeWheel) { progress ->
+                        preview.setExposureTime(manualSeekbars.getExposureTime(progress))
+                    }
                 }
             }
         }
@@ -5479,72 +5394,20 @@ abstract class MainActivityLegacyGlue : AppCompatActivity(),
             "cameraSetup: time after setting up iso: " + (System.currentTimeMillis() - debugTime)
         )
         run {
-            exposureSeekbarValues = null
             if (preview.supportsExposures()) {
                 if (MyDebug.LOG) Log.d(TAG, "set up exposure compensation")
                 val minExposure: Int = preview.minimumExposure
-                val exposureSeekBar = findViewById<SeekBar>(R.id.exposure_seekbar)
-                exposureSeekBar.setOnSeekBarChangeListener(null) // clear an existing listener - don't want to call the listener when setting up the progress bar to match the existing state
-
-                val exposureSeekbarNRepeatedZero =
-                    3 // how many times to repeat 0 for R.id.exposure_seekbar, so that it "sticks" to zero when changing seekbar
-
-                //exposure_seek_bar.setMax( preview.maximumExposure - minExposure + exposureSeekbarNRepeatedZero-1 )
-                //exposure_seek_bar.setProgress( preview.currentExposure - minExposure )
-                exposureSeekbarValues = ArrayList()
-                val currentExposure: Int = preview.currentExposure
-                var currentProgress = 0
-                for (i in minExposure..preview.maximumExposure) {
-                    exposureSeekbarValues!!.add(i)
-                    if (i == 0) {
-                        exposureSeekbarProgressZero = exposureSeekbarValues!!.size - 1
-                        exposureSeekbarProgressZero += (exposureSeekbarNRepeatedZero - 1) / 2 // centre within the region of zeroes
-                        for (j in 0..<exposureSeekbarNRepeatedZero - 1) {
-                            exposureSeekbarValues!!.add(i)
-                        }
-                    }
-                    if (i == currentExposure) {
-                        if (i == 0) {
-                            currentProgress += exposureSeekbarProgressZero
-                        } else {
-                            currentProgress = exposureSeekbarValues!!.size - 1
-                        }
-                    }
-                }
-                exposureSeekBar.max = exposureSeekbarValues!!.size - 1
-                exposureSeekBar.progress = currentProgress
-                exposureSeekBar.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
-                    private var lastHapticTime: Long = 0
-
-                    override fun onProgressChanged(
-                        seekBar: SeekBar,
-                        progress: Int,
-                        fromUser: Boolean
-                    ) {
-                        if (MyDebug.LOG) Log.d(
-                            TAG,
-                            "exposure seekbar onProgressChanged: $progress"
-                        )
-                        if (exposureSeekbarValues == null) {
-                            Log.e(TAG, "exposure_seekbar_values is null")
-                            return
-                        }
-                        val newExposure = getExposureSeekbarValue(progress)
-                        if (fromUser) {
-                            // check if not scrolling past the repeated zeroes
-                            if (preview.currentExposure !== newExposure) {
-                                lastHapticTime = performHapticFeedback(seekBar, lastHapticTime)
-                            }
-                        }
-                        preview.setExposure(newExposure)
-                    }
-
-                    override fun onStartTrackingTouch(seekBar: SeekBar) {
-                    }
-
-                    override fun onStopTrackingTouch(seekBar: SeekBar) {
-                    }
-                })
+                val exposureWheel = findViewById<HorizontalWheelView>(R.id.exposure_wheel)
+                exposureWheel.onChangeListener = null
+                ManualSeekbars.setupExposureCompensationWheel(
+                    exposureWheel,
+                    minExposure,
+                    preview.maximumExposure,
+                    preview.currentExposure,
+                    preview.exposureStep,
+                    preview::getExposureCompensationShortString
+                )
+                setWheelListener(exposureWheel) { progress -> preview.setExposure(minExposure + progress) }
             }
         }
         if (MyDebug.LOG) Log.d(
@@ -5604,6 +5467,21 @@ abstract class MainActivityLegacyGlue : AppCompatActivity(),
         }
     }
 
+    private fun setWheelListener(wheel: HorizontalWheelView, onProgressChanged: (Int) -> Unit) {
+        var lastHapticTime = 0L
+        wheel.onChangeListener = HorizontalWheelView.OnChangeListener { _, progress, fromUser ->
+            onProgressChanged(progress)
+            if (fromUser) {
+                lastHapticTime = performHapticFeedbackIfSafe(wheel, lastHapticTime)
+            }
+        }
+    }
+
+    /** Vibrates when a slider or wheel moves, unless a video is being recorded, as the microphone would pick it up.
+     */
+    private fun performHapticFeedbackIfSafe(view: View, lastHapticTime: Long): Long =
+        if (preview.isVideoRecording) lastHapticTime else performHapticFeedback(view, lastHapticTime)
+
     /** Sets up the zoom seekbar based on available zoom values.
      */
     fun setZoomSeekbar() {
@@ -5629,7 +5507,7 @@ abstract class MainActivityLegacyGlue : AppCompatActivity(),
                         val oldZoomRatio = preview.zoomRatio
                         val newZoomRatio = preview.getZoomRatio(newZoomFactor)
                         if (newZoomRatio != oldZoomRatio) {
-                            lastHapticTime = performHapticFeedback(seekBar, lastHapticTime)
+                            lastHapticTime = performHapticFeedbackIfSafe(seekBar, lastHapticTime)
                         }
                     }
                     preview.zoomTo(
@@ -5748,47 +5626,17 @@ abstract class MainActivityLegacyGlue : AppCompatActivity(),
         if (MyDebug.LOG) Log.d(TAG, "setManualWBSeekbar")
         if (preview.supportedWhiteBalances.isNotEmpty() && preview.supportsWhiteBalanceTemperature()) {
             if (MyDebug.LOG) Log.d(TAG, "set up manual white balance")
-            val whiteBalanceSeekBar = findViewById<SeekBar>(R.id.white_balance_seekbar)
-            whiteBalanceSeekBar.setOnSeekBarChangeListener(null) // clear an existing listener - don't want to call the listener when setting up the progress bar to match the existing state
-            val minimumTemperature: Long = preview.minimumWhiteBalanceTemperature.toLong()
-            val maximumTemperature: Long = preview.maximumWhiteBalanceTemperature.toLong()
-            /*
-            // white balance should use linear scaling
-            white_balance_seek_bar.setMax(maximumTemperature - minimumTemperature)
-            white_balance_seek_bar.setProgress(preview.cameraController.getWhiteBalanceTemperature() - minimumTemperature)
-            */
-            manualSeekbars.setProgressSeekbarWhiteBalance(
-                whiteBalanceSeekBar,
-                minimumTemperature,
-                maximumTemperature,
+            val whiteBalanceWheel = findViewById<HorizontalWheelView>(R.id.white_balance_wheel)
+            whiteBalanceWheel.onChangeListener = null
+            manualSeekbars.setupWhiteBalanceWheel(
+                whiteBalanceWheel,
+                preview.minimumWhiteBalanceTemperature.toLong(),
+                preview.maximumWhiteBalanceTemperature.toLong(),
                 preview.cameraController!!.whiteBalanceTemperature.toLong()
             )
-            whiteBalanceSeekBar.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
-                private var lastHapticTime: Long = 0
-
-                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                    if (MyDebug.LOG) Log.d(
-                        TAG,
-                        "white balance seekbar onProgressChanged: $progress"
-                    )
-                    //int temperature = minimumTemperature + progress
-                    //preview.setWhiteBalanceTemperature(temperature)
-                    preview.setWhiteBalanceTemperature(
-                        manualSeekbars.getWhiteBalanceTemperature(
-                            progress
-                        )
-                    )
-                    if (fromUser) {
-                        lastHapticTime = performHapticFeedback(seekBar, lastHapticTime)
-                    }
-                }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar) {
-                }
-
-                override fun onStopTrackingTouch(seekBar: SeekBar) {
-                }
-            })
+            setWheelListener(whiteBalanceWheel) { progress ->
+                preview.setWhiteBalanceTemperature(manualSeekbars.getWhiteBalanceTemperature(progress))
+            }
         }
     }
 
@@ -6188,7 +6036,7 @@ $captureRateString${resources.getString(R.string.fps)}${
                 toastString += "\nISO: $isoValue"
                 if (preview.supportsExposureTime()) {
                     val exposureTimeValue: Long = applicationInterface.getExposureTimePref()
-                    toastString += " " + preview.getExposureTimeString(exposureTimeValue)
+                    toastString += " " + preview.getExposureTimeString(exposureTimeValue, true)
                 }
                 simple = false
             }

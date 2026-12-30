@@ -7,6 +7,8 @@
  */
 package com.hightechif.openkamera.ui.renderers
 
+import android.graphics.Paint
+import android.graphics.Typeface
 import java.text.DecimalFormat
 import java.util.Locale
 import kotlin.math.abs
@@ -22,6 +24,19 @@ object RendererUtils {
     const val HISTOGRAM_WIDTH_DP = 100
     const val HISTOGRAM_HEIGHT_DP = 60
     const val CROP_SHADING_ALPHA = 160
+
+    private val boldTypeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+
+    /** A paint in the style that everything on top of the preview has. */
+    fun overlayPaint(): Paint = Paint().apply { resetToOverlayStyle() }
+
+    /** Use instead of [Paint.reset], which also turns off the smooth edges and the bold text. */
+    fun Paint.resetToOverlayStyle() {
+        reset()
+        isAntiAlias = true
+        typeface = boldTypeface
+        strokeCap = Paint.Cap.ROUND
+    }
 
     /**
      * Formats the level angle value with one decimal place precision, cleanly handling "-0.0".

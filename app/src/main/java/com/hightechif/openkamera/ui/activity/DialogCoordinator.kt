@@ -55,7 +55,7 @@ class DialogCoordinator(private val mainActivity: MainActivity) {
         if (versionCode != -1) {
             val latestVersion =
                 sharedPreferences.getInt(PreferenceKeys.LATEST_VERSION_PREFERENCE_KEY, 0)
-            val whatsNewVersion = 94.coerceAtMost(versionCode)
+            val whatsNewVersion = 97.coerceAtMost(versionCode) // 1.57
             val allowShowWhatsNew = sharedPreferences.getBoolean(
                 PreferenceKeys.SHOW_WHATS_NEW_PREFERENCE_KEY,
                 true

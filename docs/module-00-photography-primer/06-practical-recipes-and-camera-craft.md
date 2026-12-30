@@ -120,7 +120,7 @@ Goal: Capture the rich, fiery crimson and amber of a sunset, turning your subjec
 ### The Setup in OpenKamera:
 1. **Subject Positioning:** Place your subject directly between your camera and the setting sun (backlit).
 2. **Metering Point:** Tap the screen on the glowing sky near the sun (not directly into the blinding solar disc).
-3. **Exposure Compensation ($EV$):** Drag the exposure slider down to **$-1.0\text{ EV}$ to $-1.5\text{ EV}$**.
+3. **Exposure Compensation ($EV$):** Drag the exposure wheel down to **$-1.0\text{ EV}$ to $-1.5\text{ EV}$**.
    * *Why:* This protects the fiery highlights from blowing out to white and plunges the backlit subject into clean, dramatic black.
 4. **White Balance:** Switch from AWB to **"Cloudy" ($6500\text{K}$)** or **"Shade" ($7500\text{K}$)**.
    * *Why:* As learned in [Lesson 05](./05-color-science-and-white-balance.md), Auto White Balance will try to erase the orange glow. Cloudy WB locks in the rich warmth.

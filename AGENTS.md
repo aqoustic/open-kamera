@@ -14,8 +14,8 @@ Package Name        : com.hightechif.openkamera
 Min SDK             : 23
 Target SDK          : 36
 Compile SDK         : 36
-Version Name        : 1.56.2
-Version Code        : 96
+Version Name        : 1.57.1
+Version Code        : 98
 ```
 
 **Detected project type:** View-based (XML layouts under `res/layout/`, Hilt DI, Kotlin, coroutines + StateFlow), **single-module** (`:app` only). No native (C++) code. Based on Open Camera (GPL-3.0).

@@ -16,12 +16,16 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.Rect
 import android.location.Location
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
+import androidx.appcompat.content.res.AppCompatResources
 import com.hightechif.openkamera.MyApplicationInterface.Alignment
+import com.hightechif.openkamera.MyApplicationInterface.PhotoMode
 import com.hightechif.openkamera.MyApplicationInterface.Shadow
 import com.hightechif.openkamera.R
 import com.hightechif.openkamera.cameracontroller.CameraController
@@ -29,12 +33,14 @@ import com.hightechif.openkamera.preferences.PreferenceKeys
 import com.hightechif.openkamera.preview.ApplicationInterface
 import com.hightechif.openkamera.preview.Preview
 import com.hightechif.openkamera.sensors.LocationSupplier
+import com.hightechif.openkamera.ui.renderers.RendererUtils.resetToOverlayStyle
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -46,7 +52,7 @@ class TelemetryHudOverlayRenderer(
     private val applicationInterface: ApplicationInterface
 ) : OverlayRenderer {
 
-    private val p = Paint()
+    private val p = RendererUtils.overlayPaint()
     private val iconDest = Rect()
     private val path = Path()
 
@@ -134,6 +140,13 @@ class TelemetryHudOverlayRenderer(
     private var timeLapseBitmap: Bitmap? =
         BitmapFactory.decodeResource(context.resources, R.drawable.ic_timelapse_white_48dp)
 
+    private val preShotsDrawable by lazy {
+        AppCompatResources.getDrawable(context, R.drawable.motion_photos_on_48px)
+    }
+
+    private val lowLightColorFilter =
+        PorterDuffColorFilter(Color.rgb(255, 235, 59), PorterDuff.Mode.SRC_IN) // Yellow 500
+
     private val locationInfo = LocationSupplier.LocationInfo()
 
     // Battery
@@ -192,13 +205,13 @@ class TelemetryHudOverlayRenderer(
         val storeLocationPref =
             sharedPreferences.getBoolean(PreferenceKeys.LOCATION_PREFERENCE_KEY, false)
 
-        p.reset()
+        p.resetToOverlayStyle()
         p.textSize = 16 * context.scaleFont + 0.5f
         p.textAlign = Paint.Align.LEFT
 
-        var topX = (context.dpToPx(16f)).toInt()
-        val topY = (context.dpToPx(16f)).toInt()
-        val bottomY = canvas.height - (context.dpToPx(16f)).toInt()
+        var topX = context.infoStartX
+        val topY = context.infoStartY
+        val bottomY = context.infoBottomY
 
         var batteryX = topX
         var batteryY = topY + (5 * context.scaleDp + 0.5f).toInt()
@@ -441,7 +454,7 @@ class TelemetryHudOverlayRenderer(
                 if (cameraController.captureResultHasExposureTime()) {
                     val exposureTime: Long = cameraController.captureResultExposureTime()
                     if (isoExposureString.isNotEmpty()) isoExposureString += " "
-                    isoExposureString += preview.getExposureTimeString(exposureTime)
+                    isoExposureString += preview.getExposureTimeString(exposureTime, true)
                 }
                 if (preview.isVideoRecording && cameraController.captureResultHasFrameDuration()) {
                     val frameDuration: Long = cameraController.captureResultFrameDuration()
@@ -503,13 +516,10 @@ class TelemetryHudOverlayRenderer(
                 locationX2 = locationX - iconSize + flashPadding
             }
 
+            val iconStep = if (context.deviceUiRotation == 180) -(iconSize + flashPadding) else iconSize + flashPadding
+
             if (storeLocationPref) {
-                iconDest[locationX2, locationY, locationX2 + iconSize] = locationY + iconSize
-                p.style = Paint.Style.FILL
-                p.color = Color.BLACK
-                p.alpha = 64
-                canvas.drawRect(iconDest, p)
-                p.alpha = 255
+                drawIconBackground(canvas, locationX2, locationY, iconSize)
 
                 val location: Location? = context.applicationInterface.getLocation(locationInfo)
                 if (location != null && locationBitmap != null) {
@@ -534,36 +544,129 @@ class TelemetryHudOverlayRenderer(
                     canvas.drawBitmap(locationOffBitmap!!, null, iconDest, p)
                 }
 
-                if (context.deviceUiRotation == 180) {
-                    locationX2 -= iconSize + flashPadding
-                } else {
-                    locationX2 += iconSize + flashPadding
-                }
+                locationX2 += iconStep
             }
 
+            val statusIcons = context.statusIcons
+            val isVideo = context.applicationInterface.isVideoPref()
 
-
-            // Audio VU Meter during video recording
-            val showVideoMaxAmp = sharedPreferences.getBoolean(PreferenceKeys.SHOW_VIDEO_MAX_AMP_PREFERENCE_KEY, false)
-            if (showVideoMaxAmp && preview.isVideoRecording && !preview.isVideoRecordingPaused) {
-                val maxAmp = preview.maxAmplitude
-                val ampFrac = (maxAmp / 32767.0f).coerceIn(0.0f, 1.0f)
-                val ampWidth = (160 * context.scaleDp + 0.5f).toInt()
-                val ampHeight = (10 * context.scaleDp + 0.5f).toInt()
-                val ampX = (canvas.width - ampWidth) / 2
-                val ampY = canvas.height - (context.dpToPx(60f)).toInt()
-                p.color = Color.WHITE
-                p.style = Paint.Style.STROKE
-                p.strokeWidth = context.strokeWidth
-                canvas.drawRect(ampX.toFloat(), ampY.toFloat(), (ampX + ampWidth).toFloat(), (ampY + ampHeight).toFloat(), p)
-                p.style = Paint.Style.FILL
-                p.color = Color.GREEN
-                canvas.drawRect(ampX.toFloat(), ampY.toFloat(), ampX + ampFrac * ampWidth, (ampY + ampHeight).toFloat(), p)
+            // RAW can be enabled, even if it isn't available for this camera (e.g., user enables RAW for back camera, but then
+            // switches to front camera which doesn't support it)
+            val isRaw = statusIcons.isRaw && preview.supportsRaw()
+            if (isRaw) {
+                drawIcon(canvas, if (statusIcons.isRawOnly) rawOnlyBitmap else rawJpegBitmap, locationX2, locationY, iconSize)
+                locationX2 += iconStep
             }
+
+            if (statusIcons.isFaceDetection && preview.supportsFaceDetection()) {
+                drawIcon(canvas, faceDetectionBitmap, locationX2, locationY, iconSize)
+                locationX2 += iconStep
+            }
+
+            if (statusIcons.isAutoStabilise && preview.hasLevelAngleStable()) { // auto-level is supported for photos taken in video mode
+                drawIcon(canvas, autoStabiliseBitmap, locationX2, locationY, iconSize)
+                locationX2 += iconStep
+            }
+
+            val photoModeBitmap = if (isVideo) null else photoModeBitmap(statusIcons.photoMode) // these photo modes not supported for video mode
+            if (photoModeBitmap != null) {
+                val isLowLight = statusIcons.photoMode == PhotoMode.NoiseReduction &&
+                        context.applicationInterface.getNRModePref() == ApplicationInterface.NRModePref.NRMODE_LOW_LIGHT
+                if (isLowLight) p.colorFilter = lowLightColorFilter
+                drawIcon(canvas, photoModeBitmap, locationX2, locationY, iconSize)
+                p.colorFilter = null
+                locationX2 += iconStep
+            }
+
+            // photo-stamp is supported for photos taken in video mode
+            // but it isn't supported in RAW-only mode
+            if (statusIcons.hasPhotoStamp && !(isRaw && statusIcons.isRawOnly)) {
+                drawIcon(canvas, photostampBitmap, locationX2, locationY, iconSize)
+                locationX2 += iconStep
+            }
+
+            if (!statusIcons.isAudioEnabled && isVideo) {
+                drawIcon(canvas, audioDisabledBitmap, locationX2, locationY, iconSize)
+                locationX2 += iconStep
+            }
+
+            // icons for slow motion, time lapse or high speed video
+            if (abs(statusIcons.captureRateFactor - 1.0f) > 1.0e-5 && isVideo) {
+                drawIcon(canvas, if (statusIcons.captureRateFactor < 1.0f) slowMotionBitmap else timeLapseBitmap, locationX2, locationY, iconSize)
+                locationX2 += iconStep
+            } else if (statusIcons.isHighSpeed && isVideo) {
+                drawIcon(canvas, highSpeedFpsBitmap, locationX2, locationY, iconSize)
+                locationX2 += iconStep
+            }
+
+            if (statusIcons.isPreShots) {
+                drawIconBackground(canvas, locationX2, locationY, iconSize)
+                preShotsDrawable?.bounds = iconDest
+                preShotsDrawable?.draw(canvas)
+                locationX2 += iconStep
+            }
+
+            if (timeMs > lastNeedFlashIndicatorTime + 100) {
+                val flashValue = preview.currentFlashValue
+                // note, flash_frontscreen_auto not yet supported for the flash symbol (as needsFlash() only returns info on the built-in actual flash, not frontscreen flash)
+                // and the flash indicator is not supported for photos taken in video mode
+                needFlashIndicator = flashValue != null && !isVideo &&
+                        (flashValue == "flash_on" ||
+                                ((flashValue == "flash_auto" || flashValue == "flash_red_eye") && cameraController.needsFlash()) ||
+                                cameraController.needsFrontScreenFlash())
+                lastNeedFlashIndicatorTime = timeMs
+            }
+            if (!needFlashIndicator) {
+                needsFlashTime = -1
+            } else if (needsFlashTime == -1L) {
+                needsFlashTime = timeMs
+            } else {
+                val alpha = ((timeMs - needsFlashTime) / FLASH_ICON_FADE_MS).coerceAtMost(1.0f)
+                drawIcon(canvas, flashBitmap, locationX2, locationY, iconSize, alpha)
+            }
+
+            if (context.deviceUiRotation == 90) {
+                locationY -= iconGapY
+            } else {
+                locationY += iconSize + iconGapY
+            }
+            context.belowInfoX = locationX
+            context.belowInfoY = locationY
         }
     }
 
+    /** Draws the dark square behind an icon, and sets iconDest to it. */
+    private fun drawIconBackground(canvas: Canvas, x: Int, y: Int, size: Int, alpha: Float = 1.0f) {
+        iconDest[x, y, x + size] = y + size
+        p.style = Paint.Style.FILL
+        p.color = Color.BLACK
+        p.alpha = (64 * alpha).toInt()
+        canvas.drawRect(iconDest, p)
+        p.alpha = 255
+    }
 
+    private fun drawIcon(canvas: Canvas, bitmap: Bitmap?, x: Int, y: Int, size: Int, alpha: Float = 1.0f) {
+        drawIconBackground(canvas, x, y, size, alpha)
+        if (bitmap != null) {
+            p.alpha = (255 * alpha).toInt()
+            canvas.drawBitmap(bitmap, null, iconDest, p)
+            p.alpha = 255
+        }
+    }
+
+    /** The icon for a photo mode, or null if it has none. */
+    private fun photoModeBitmap(photoMode: PhotoMode): Bitmap? = when (photoMode) {
+        PhotoMode.DRO -> droBitmap
+        PhotoMode.HDR -> hdrBitmap
+        PhotoMode.Panorama -> panoramaBitmap
+        PhotoMode.ExpoBracketing -> expoBitmap
+        PhotoMode.FastBurst -> burstBitmap
+        PhotoMode.NoiseReduction -> nrBitmap
+        PhotoMode.XNight -> xNightBitmap
+        PhotoMode.XBokeh -> xBokehBitmap
+        PhotoMode.XBeauty -> xBeautyBitmap
+        else -> null
+    }
 
     override fun onDestroy() {
         freeMemoryExecutor.shutdown()
@@ -588,5 +691,9 @@ class TelemetryHudOverlayRenderer(
         highSpeedFpsBitmap?.recycle()
         slowMotionBitmap?.recycle()
         timeLapseBitmap?.recycle()
+    }
+
+    private companion object {
+        const val FLASH_ICON_FADE_MS = 500.0f
     }
 }

@@ -2333,7 +2333,7 @@ class CameraController2(
                 TAG,
                 "invalid zoom value$value"
             )
-            throw RuntimeException() // throw as RuntimeException, as this is a programming error
+            throw RuntimeException("invalid zoom value: $value, zoom ratios: ${zoomRatios!!.size}") // throw as RuntimeException, as this is a programming error
         }
         if (smoothZoom > 0.0f) {
             if (smoothZoom < zoomRatios!![0] / 100.0f) {

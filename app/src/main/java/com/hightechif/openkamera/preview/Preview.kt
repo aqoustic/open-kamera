@@ -321,7 +321,8 @@ class Preview(applicationInterface: ApplicationInterface, parent: ViewGroup) :
     }
 
     private var orientationEventListener: OrientationEventListener? = null
-    private var currentOrientation = 0 // orientation received by onOrientationChanged
+    var currentOrientation = 0 // orientation received by onOrientationChanged
+        private set
     private var currentRotation =
         0 // orientation relative to camera's orientation (used for parameters.setRotation())
     private var hasLevelAngle = false
@@ -432,7 +433,8 @@ class Preview(applicationInterface: ApplicationInterface, parent: ViewGroup) :
     private var exposures: MutableList<String>? = null
     private var minExposure = 0
     private var maxExposure = 0
-    private var exposureStep = 0f
+    var exposureStep = 0f
+        private set
     private var supportsExpoBracketing = false
     private var maxExpoBracketingNImages = 0
     private var supportsFocusBracketing = false
@@ -4293,36 +4295,39 @@ class Preview(applicationInterface: ApplicationInterface, parent: ViewGroup) :
             if (cameraController!!.setExposureTime(newExposureTime)) {
                 // now save
                 applicationInterface.setExposureTimePref(newExposureTime)
-                showToast(null, getExposureTimeString(newExposureTime), 0, true)
+                showToast(null, getExposureTimeString(newExposureTime, true), 0, true)
             }
         }
     }
 
-    fun getExposureCompensationString(exposure: Int): String {
+    fun getExposureCompensationShortString(exposure: Int): String {
         val exposureEv = exposure * exposureStep
         // show a "+" even for exactly 0, so that we have a consistent text length (useful for the toast when adjusting the exposure compensation slider)
-        return resources.getString(R.string.exposure_compensation) + " " + (if (exposure >= 0) "+" else "") + decimalFormat2dpForce0.format(
-            exposureEv.toDouble()
-        ) + " EV"
+        return (if (exposure >= 0) "+" else "") + decimalFormat2dpForce0.format(exposureEv.toDouble())
+    }
+
+    fun getExposureCompensationString(exposure: Int): String {
+        return resources.getString(R.string.exposure_compensation) + " " + getExposureCompensationShortString(exposure) + " EV"
     }
 
     fun getISOString(iso: Int): String {
         return resources.getString(R.string.iso) + " " + iso
     }
 
-    fun getExposureTimeString(exposureTime: Long): String {
+    fun getExposureTimeString(exposureTime: Long, wantSeconds: Boolean): String {
         /*if( MyDebug.LOG )
             Log.d(TAG, "getExposureTimeString(): " + exposureTime);*/
         val exposureTimeS = exposureTime / 1000000000.0
+        val unit = if (wantSeconds) resources.getString(R.string.seconds_abbreviation) else ""
         val string: String
         if (exposureTime > 100000000) {
             // show exposure times of more than 0.1s directly
             string =
-                decimalFormat1dp.format(exposureTimeS) + resources.getString(R.string.seconds_abbreviation)
+                decimalFormat1dp.format(exposureTimeS) + unit
         } else {
             val exposureTimeR = 1.0 / exposureTimeS
             string =
-                " 1/" + (exposureTimeR + 0.5).toInt() + resources.getString(R.string.seconds_abbreviation)
+                " 1/" + (exposureTimeR + 0.5).toInt() + unit
         }
         /*if( MyDebug.LOG )
             Log.d(TAG, "getExposureTimeString() return: " + string);*/
@@ -4609,7 +4614,8 @@ class Preview(applicationInterface: ApplicationInterface, parent: ViewGroup) :
     private fun updateFocusForVideo(): String? {
         if (MyDebug.LOG) Log.d(TAG, "updateFocusForVideo()")
         var oldFocusMode: String? = null
-        if (this.supportedFocusValues != null && cameraController != null && this.isVideo) {
+        // when the app is pausing, asking the old camera API for the focus mode can crash (getParameters failed)
+        if (!appIsPaused && this.supportedFocusValues != null && cameraController != null && this.isVideo) {
             val focusIsVideo = focusIsVideo()
             if (MyDebug.LOG) {
                 Log.d(TAG, "focus_is_video: $focusIsVideo , is_video: $isVideo")
@@ -5089,8 +5095,10 @@ class Preview(applicationInterface: ApplicationInterface, parent: ViewGroup) :
             }
         }
 
-        // make sure that preview running (also needed to hide trash/share icons)
-        this.startCameraPreview()
+        if (previewStartedState == PREVIEW_NOT_STARTED) {
+            // make sure that preview running (also needed to hide trash/share icons)
+            this.startCameraPreview()
+        }
 
         if (photoSnapshot || continuousFastBurst) {
             // go straight to taking a photo, ignore timer or repeat options

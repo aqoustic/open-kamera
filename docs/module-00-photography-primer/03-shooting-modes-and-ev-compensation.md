@@ -103,7 +103,7 @@ Exposure Compensation allows you to tell the camera's auto-exposure system:
 
 ## 4. In OpenKamera & Camera2
 
-OpenKamera exposes Exposure Compensation right on the main preview screen via the exposure slider.
+OpenKamera exposes Exposure Compensation right on the main preview screen via the exposure wheel.
 
 Under the hood, Camera2 does not adjust EV as a floating point number directly; it uses discrete integer steps (`steps`), defined by the device's hardware characteristics:
 

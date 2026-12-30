@@ -10,9 +10,26 @@ package com.hightechif.openkamera.ui.renderers
 import android.content.SharedPreferences
 import com.hightechif.openkamera.MainActivity
 import com.hightechif.openkamera.MyApplicationInterface
+import com.hightechif.openkamera.MyApplicationInterface.PhotoMode
 import com.hightechif.openkamera.preview.Preview
 
 import com.hightechif.openkamera.ui.HudOverlayState
+
+/**
+ * The settings that have an icon on the preview. Only updated when the settings change, see DrawPreview.updateSettings().
+ */
+data class StatusIconSettings(
+    val photoMode: PhotoMode = PhotoMode.Standard,
+    val isRaw: Boolean = false, // whether in RAW+JPEG or RAW only mode
+    val isRawOnly: Boolean = false,
+    val isFaceDetection: Boolean = false,
+    val isAutoStabilise: Boolean = false,
+    val hasPhotoStamp: Boolean = false,
+    val isAudioEnabled: Boolean = true,
+    val captureRateFactor: Float = 1.0f, // less than 1 for slow motion, more than 1 for time lapse
+    val isHighSpeed: Boolean = false,
+    val isPreShots: Boolean = false
+)
 
 /**
  * Lightweight per-frame state context provided to [OverlayRenderer] implementations.
@@ -35,11 +52,25 @@ data class DrawPreviewContext(
     var cameraInactiveTimeMs: Long = -1L,
     var hasAutoStabiliseCrop: Boolean = false,
     val autoStabiliseCrop: IntArray = IntArray(2),
+    var showTakePhotoBorder: Boolean = false,
+    var frontScreenFlash: Boolean = false, // whether the screen is white, to light up the photo
+    var statusIcons: StatusIconSettings = StatusIconSettings(),
+    /** Where the information in the corner starts, so that it isn't under the buttons at the top. */
+    var infoStartX: Int = 0,
+    var infoStartY: Int = 0,
+    /** The bottom of the lowest text, so that it isn't under the buttons at the bottom. */
+    var infoBottomY: Int = 0,
+    /** Where to draw below the text and status icons in the corner. Set by [TelemetryHudOverlayRenderer]. */
+    var belowInfoX: Int = 0,
+    var belowInfoY: Int = 0,
     var previewSizeWysiwygPref: Boolean = false,
     var hudOverlayState: HudOverlayState = HudOverlayState()
 ) {
     val preview: Preview
         get() = mainActivity.preview
+
+    val takePhotoBorderStrokeWidth: Float
+        get() = 5.0f * scaleDp + 0.5f
 
     fun dpToPx(dp: Float): Float = dp * scaleDp
 
@@ -63,6 +94,14 @@ data class DrawPreviewContext(
         if (geoDirection != other.geoDirection) return false
         if (cameraInactiveTimeMs != other.cameraInactiveTimeMs) return false
         if (hasAutoStabiliseCrop != other.hasAutoStabiliseCrop) return false
+        if (showTakePhotoBorder != other.showTakePhotoBorder) return false
+        if (frontScreenFlash != other.frontScreenFlash) return false
+        if (statusIcons != other.statusIcons) return false
+        if (infoStartX != other.infoStartX) return false
+        if (infoStartY != other.infoStartY) return false
+        if (infoBottomY != other.infoBottomY) return false
+        if (belowInfoX != other.belowInfoX) return false
+        if (belowInfoY != other.belowInfoY) return false
         if (previewSizeWysiwygPref != other.previewSizeWysiwygPref) return false
         if (hudOverlayState != other.hudOverlayState) return false
         if (mainActivity != other.mainActivity) return false
@@ -88,6 +127,14 @@ data class DrawPreviewContext(
         result = 31 * result + geoDirection.hashCode()
         result = 31 * result + cameraInactiveTimeMs.hashCode()
         result = 31 * result + hasAutoStabiliseCrop.hashCode()
+        result = 31 * result + showTakePhotoBorder.hashCode()
+        result = 31 * result + frontScreenFlash.hashCode()
+        result = 31 * result + statusIcons.hashCode()
+        result = 31 * result + infoStartX
+        result = 31 * result + infoStartY
+        result = 31 * result + infoBottomY
+        result = 31 * result + belowInfoX
+        result = 31 * result + belowInfoY
         result = 31 * result + previewSizeWysiwygPref.hashCode()
         result = 31 * result + hudOverlayState.hashCode()
         result = 31 * result + mainActivity.hashCode()

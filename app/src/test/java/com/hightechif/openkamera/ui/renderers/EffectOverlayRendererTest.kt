@@ -38,7 +38,7 @@ class EffectOverlayRendererTest {
     @Test
     fun thumbnailPresent_withGhostImageOff_doesNotRenderOverlay() {
         // Given thumbnail is set (after taking a photo) and ghost image is allowed in UI callback
-        renderer.setLastThumbnail(mockBitmap)
+        renderer.setLastThumbnail(mockBitmap, false)
         renderer.allowGhostImage()
         renderer.setGhostImagePref("preference_ghost_image_off")
 
@@ -52,7 +52,7 @@ class EffectOverlayRendererTest {
 
     @Test
     fun thumbnailPresent_withGhostImageLast_rendersOverlayWhenAllowed() {
-        renderer.setLastThumbnail(mockBitmap)
+        renderer.setLastThumbnail(mockBitmap, false)
         renderer.setGhostImagePref("preference_ghost_image_last")
         renderer.allowGhostImage()
 
@@ -62,7 +62,7 @@ class EffectOverlayRendererTest {
 
     @Test
     fun thumbnailPresent_clearGhostImage_deactivatesOverlay() {
-        renderer.setLastThumbnail(mockBitmap)
+        renderer.setLastThumbnail(mockBitmap, false)
         renderer.setGhostImagePref("preference_ghost_image_last")
         renderer.allowGhostImage()
         assertTrue(renderer.shouldRenderThumbnailOverlay)
@@ -77,7 +77,7 @@ class EffectOverlayRendererTest {
 
     @Test
     fun showLastImage_pausePreview_rendersOverlayRegardlessOfGhostPref() {
-        renderer.setLastThumbnail(mockBitmap)
+        renderer.setLastThumbnail(mockBitmap, false)
         renderer.setGhostImagePref("preference_ghost_image_off")
 
         // Initially not rendered
