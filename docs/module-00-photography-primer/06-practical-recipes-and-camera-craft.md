@@ -21,13 +21,13 @@ Goal: Freeze a sprinting pet, a speeding athlete, or splashing water droplets in
 ```
 
 ### The Setup in OpenKamera:
-1. **Shooting Mode:** Switch to **Manual Mode (M)**.
+1. **Shooting Mode:** Open the exposure controls and choose an ISO value instead of Auto. This turns on manual exposure (**M**) and shows the shutter speed wheel.
 2. **Shutter Speed:** Set to **$1/1000\text{s}$** (or $1/2000\text{s}$ if outdoors in blazing sun).
    * *Why:* Anything slower than $1/500\text{s}$ will show motion blur on fast-moving limbs or water droplets.
-3. **ISO:** Start at **Auto ISO** or adjust manually ($200 - 800$) until the live histogram is centered.
+3. **ISO:** Start around $400$ and adjust ($200 - 800$) until the live histogram is centered.
    * *Why:* Because $1/1000\text{s}$ lets in very little light, the sensor gain must compensate.
 4. **Focus:** Set to **Continuous Focus** (`FOCUS_MODE_CONTINUOUS_PICTURE`) or tap-to-focus on the expected impact point.
-5. **Burst Mode:** Enable **Burst Mode** in OpenKamera settings (e.g. 5 or 10 rapid shots) so you don't miss the peak millisecond of action.
+5. **Burst Mode:** Choose the **Fast Burst** photo mode in the popup menu (e.g. 5 or 10 rapid shots) so you don't miss the peak millisecond of action.
 
 * **Tip:** Good lighting is non-negotiable for high-speed action. Trying to freeze motion at $1/1000\text{s}$ indoors will force your ISO to extreme noisy levels ($6400+$).
 
@@ -142,7 +142,7 @@ Goal: Photograph flowers, insects, coins, or jewelry with tack-sharp focus on th
 1. **Subject Distance:** Position your phone close to the subject ($5\text{cm}$ to $10\text{cm}$), keeping the background as far behind the subject as possible.
    * *Why:* Getting physically close is the only way to achieve real optical bokeh on a smartphone's fixed aperture lens.
 2. **Focus Mode:** Switch to **Manual Focus**.
-3. **Focus Peaking HUD:** Enable Focus Peaking in OpenKamera's on-screen display settings.
+3. **Focus Peaking HUD:** Turn on **Focus peaking** in OpenKamera's settings.
 4. **Tuning:** Gently drag the manual focus slider until the neon peaking outline shimmers across the exact detail you want sharp (e.g. the stamen of a flower or the eye of an insect).
 5. **Shutter Stability:** Even gentle wind or hand tremors will throw a macro subject out of focus. Hold breath and take multiple shots or use burst mode.
 
@@ -152,7 +152,7 @@ Goal: Photograph flowers, insects, coins, or jewelry with tack-sharp focus on th
 
 | Scenario | Mode | Shutter Speed | ISO | Focus | White Balance |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Action / Sports** | Manual / Shutter | $1/1000\text{s}$ | Auto / 400 | Continuous AF | Auto (AWB) |
+| **Action / Sports** | Manual | $1/1000\text{s}$ | 400 | Continuous AF | Auto (AWB) |
 | **Silky Water** | Manual (Tripod) | $1\text{s} - 2\text{s}$ | Base (50/100) | Tap-to-Focus | Auto or Daylight |
 | **Night Stars** | Manual (Tripod) | $15\text{s} - 20\text{s}$ | $1600 - 3200$ | Manual ($\infty$) | 4000K or Auto |
 | **Sunset Silhouette**| Auto / Manual | Metered $-1.5\text{EV}$ | Base (100) | On Subject | Cloudy (6500K) |

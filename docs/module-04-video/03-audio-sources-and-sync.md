@@ -14,8 +14,10 @@ When capturing video audio via `MediaRecorder`, Android offers multiple hardware
 | **Microphone** | `MediaRecorder.AudioSource.MIC` | Standard device microphone, tuned for voice calls or handheld speech. |
 | **Unprocessed** | `MediaRecorder.AudioSource.UNPROCESSED` | Disables AGC (auto gain control), noise suppression, and echo cancellation for pure acoustic fidelity (Android 7.0+). |
 | **Voice Recognition** | `MediaRecorder.AudioSource.VOICE_RECOGNITION` | Tuned to isolate speech patterns. |
+| **Voice Communication** | `MediaRecorder.AudioSource.VOICE_COMMUNICATION` | Tuned for calls, with echo cancellation if available. |
+| **Default** | `MediaRecorder.AudioSource.DEFAULT` | Lets the device choose. |
 
-In OpenKamera, audio source preferences can be customized by users depending on whether they use internal mics or external lavalier/USB microphones.
+OpenKamera uses **Camcorder** unless the user picks another source in the video settings, depending on whether they use internal mics or external lavalier/USB microphones.
 
 ---
 

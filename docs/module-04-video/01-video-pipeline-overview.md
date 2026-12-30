@@ -32,6 +32,8 @@ In Camera2, this is achieved by delivering frames to multiple output surfaces si
                                            MP4 Container
 ```
 
+> **Camera1 fallback:** with the original camera API there is no capture session. The recorder is connected to the camera directly, and the preview is a `SurfaceView`.
+
 ---
 
 ## Session Configuration for Video

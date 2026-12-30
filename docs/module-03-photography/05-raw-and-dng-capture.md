@@ -67,9 +67,10 @@ To capture RAW frames:
 ## Code Reference in OpenKamera
 
 - See [`CameraController2.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/CameraController2.kt):
-  - RAW `ImageReader` instantiation with `ImageFormat.RAW_SENSOR`.
   - Concurrent dispatch of JPEG and RAW buffers.
-  - Integration with `DngCreator` for saving `.dng` files.
+  - Creates the `DngCreator` for each RAW photo.
+- [`Camera2ImageReaderPipeline.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/pipeline/Camera2ImageReaderPipeline.kt) creates the RAW `ImageReader` with `ImageFormat.RAW_SENSOR`.
+- [`RawImage.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/RawImage.kt) keeps the `DngCreator` and the image together, and writes the `.dng` file.
 
 ---
 

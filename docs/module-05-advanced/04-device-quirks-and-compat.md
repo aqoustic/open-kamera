@@ -21,15 +21,17 @@ Any production Android camera app must anticipate and work around these hardware
 
 OpenKamera isolates hardware compatibility logic in [`Camera2DeviceQuirks.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/extension/Camera2DeviceQuirks.kt):
 
-### 1. The Samsung Post-Capture AE Trigger Quirk
-On several Samsung Galaxy models running early Android versions, issuing an explicit `CONTROL_AE_PRECAPTURE_TRIGGER_CANCEL` after taking a photo causes subsequent preview frames to freeze with underexposed parameters.
-- **Quirk Flag**: `postCapturePrecaptureTriggerCancelWorkaround`
-- **Mitigation**: Instead of immediately canceling the trigger, the app avoids resetting the trigger explicitly, relying on a fresh repeating preview request to reset AE state.
+### 1. Long Manual Exposures on Samsung
+On some Samsung Galaxy devices, a manual exposure time is ignored if it is longer than the one the preview is using.
+- **Quirk check**: `requiresPostCaptureTrigger()`, which is true on Samsung outside video mode.
+- **Mitigation**: Before the photo, the app sets the preview to the photo's exposure time. It waits for that preview request to complete, and only then takes the photo. The "post capture" in the name means after that *preview* capture.
+
+Other checks in the same class include `getMinTonemapPoints()` (32 points on Samsung, 64 elsewhere) and `allowsBurstNoiseReduction()` (false on Samsung).
 
 ### 2. Fake Flash / Precapture Requirement
-On certain budget or older devices, calling `CONTROL_AE_PRECAPTURE_TRIGGER_START` under flash auto mode causes the HAL to wait indefinitely for `CONTROL_AE_STATE_CONVERGED`, hanging the shutter.
-- **Quirk Flag**: `useFakePrecapture`
-- **Mitigation**: The app manually enables torch mode for several frames before capturing, as covered in [Module 03 Lesson 02](../module-03-photography/02-flash-and-precapture.md).
+On certain devices, the standard precapture sequence (`CONTROL_AE_PRECAPTURE_TRIGGER_START`) doesn't work well, which can spoil flash photos.
+- **How it's handled**: This isn't detected automatically. The user turns on "Use alternative flash method", which sets `useCamera2FakeFlash` on the controller.
+- **Mitigation**: The app turns on the torch before capturing, as covered in [Module 03 Lesson 02](../module-03-photography/02-flash-and-precapture.md).
 
 ### 3. Vendor Manual Focus Limitations
 Certain devices report supporting manual focus (`CONTROL_AF_MODE_OFF`), but ignore `LENS_FOCUS_DISTANCE` unless the sensor is active in a specific preview mode.

@@ -32,7 +32,10 @@ The active array is the full sensor area. The preview only shows a subset of it 
 2. The zoom level (the "crop region" — a sub-rectangle of the active array)
 3. Any rotation between sensor orientation and screen orientation
 
-OpenKamera handles this coordinate transformation in the gesture handling layer within [`preview/gesture/`](../../app/src/main/java/com/hightechif/openkamera/preview/gesture/).
+OpenKamera does this in two steps:
+
+1. `Preview` receives the touch from [`preview/gesture/`](../../app/src/main/java/com/hightechif/openkamera/preview/gesture/) and maps it to a coordinate system from -1000 to 1000 that doesn't depend on the camera API. [`PreviewMatrixCalculator.kt`](../../app/src/main/java/com/hightechif/openkamera/preview/geometry/PreviewMatrixCalculator.kt) builds the focus area there.
+2. [`MeteringAreaConverter.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/focus/MeteringAreaConverter.kt) converts that area to sensor pixels, relative to the current zoom.
 
 ---
 
@@ -50,7 +53,7 @@ MeteringRectangle(
 )
 ```
 
-For tap-to-focus, OpenKamera creates a small rectangle centered on the mapped tap point. The size of this rectangle is a fraction of the sensor area — large enough to capture the subject, small enough to focus precisely.
+For tap-to-focus, OpenKamera creates a small rectangle centered on the mapped tap point. It reaches 50 units to each side in the -1000 to 1000 system, so it covers 5% of the visible width and height — large enough to capture the subject, small enough to focus precisely.
 
 ---
 
@@ -79,7 +82,7 @@ Once the metering regions are set, Camera2 needs to run an autofocus scan. This 
    (optional: returns to continuous AF mode)
 ```
 
-OpenKamera maps these raw `AF_STATE_*` integers to the domain `FocusState` enum (`IDLE`, `SCANNING`, `FOCUSED_LOCKED`, `NOT_FOCUSED_LOCKED`), which the UI consumes to animate the focus ring.
+In OpenKamera, `CameraController2` follows these states and tells `Preview` whether focusing worked. [`FocusFaceOverlayRenderer.kt`](../../app/src/main/java/com/hightechif/openkamera/ui/renderers/FocusFaceOverlayRenderer.kt) then draws the focus brackets. `Camera2EngineBridge` also publishes the state as the domain type `FocusState` (`Idle`, `Scanning`, `Focused`, `Failed`, `Locked`).
 
 ---
 

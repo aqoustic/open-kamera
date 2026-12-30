@@ -72,7 +72,7 @@ When creative mood or consistency matters, photographers switch from Auto White 
 
 ## 5. In OpenKamera & Camera2
 
-OpenKamera lets you override Auto White Balance directly through the White Balance settings menu.
+OpenKamera lets you override Auto White Balance from the popup menu on the camera screen. If the device supports manual white balance, choose **Manual** and set the color temperature with a wheel.
 
 In Camera2, this is governed by the `CONTROL_AWB_MODE` request key:
 
@@ -90,7 +90,7 @@ captureRequestBuilder.set(CaptureRequest.COLOR_CORRECTION_GAINS, rggbGains)
 
 When you shoot in **RAW (DNG)** mode in OpenKamera, the White Balance setting is non-destructive! RAW files save the raw uncorrected sensor photons, storing your chosen Kelvin value as metadata tags that can be re-adjusted losslessly in editing software like Lightroom or RawTherapee.
 
-* **Learn more in code:** [`PreferenceKeys.kt`](../../app/src/main/java/com/hightechif/openkamera/preferences/PreferenceKeys.kt) manages white balance preferences, and [`Camera2PhotoPipeline.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2PhotoPipeline.kt) applies the selected AWB mode to capture requests.
+* **Learn more in code:** [`PreferenceKeys.kt`](../../app/src/main/java/com/hightechif/openkamera/preferences/PreferenceKeys.kt) names the white balance preferences, and [`Camera2Settings.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2Settings.kt) applies the selected mode to capture requests.
 
 ---
 

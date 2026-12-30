@@ -111,19 +111,19 @@ OpenKamera includes an essential professional tool: **Focus Peaking**.
     ┌───────────────────────────┐       ┌───────────────────────────┐
     │          . . .            │       │         ▄████▄            │
     │        .       .          │       │       ▄█▓▓▓▓▓▓█▄ <────────┼── Neon highlight
-    │                           │       │       █▓▓▓▓▓▓▓▓█  (Sobel  │   drawn on high-
+    │                           │       │       █▓▓▓▓▓▓▓▓█  (edge   │   drawn on high-
     │         (Trees)           │       │       █▓▓▓▓▓▓▓▓█   filter)│   frequency edges
     │                           │       │       ▀█▓▓▓▓▓▓█▀          │
     └───────────────────────────┘       └───────────────────────────┘
 ```
 
 ### How Focus Peaking Works:
-1. OpenKamera analyzes incoming frames through a high-pass spatial filter (such as a **Sobel edge detection kernel**).
-2. It calculates the brightness gradient of neighboring pixels.
+1. OpenKamera runs a small copy of the preview through a high-pass filter (a **Laplacian kernel**).
+2. The filter compares each pixel with its eight neighbors.
 3. Wherever the rate of contrast change exceeds a designated threshold, those exact pixel boundaries are colored with a high-contrast neon hue (green, magenta, or yellow).
 4. As you drag the manual focus slider, the neon shimmer sweeps across the scene, showing you the exact physical plane of focus in real time.
 
-* **Learn more in code:** [`DrawPreviewContext.kt`](../../app/src/main/java/com/hightechif/openkamera/ui/renderers/DrawPreviewContext.kt) passes focus peaking parameters to the HUD rendering pipeline, and [`DrawPreview.kt`](../../app/src/main/java/com/hightechif/openkamera/ui/DrawPreview.kt) displays the edge highlights.
+* **Learn more in code:** [`JavaImageFunctionsPreview.kt`](../../app/src/main/java/com/hightechif/openkamera/processing/JavaImageFunctionsPreview.kt) finds the edges, and [`EffectOverlayRenderer.kt`](../../app/src/main/java/com/hightechif/openkamera/ui/renderers/EffectOverlayRenderer.kt) draws the highlights.
 
 ---
 

@@ -73,6 +73,10 @@ App window     SurfaceView window (separate, below)
 
 OpenKamera uses `TextureView` because the overlay rendering system (histograms, grids, focus rings) requires normal view stacking. The small performance difference is acceptable for this use case.
 
+A `TextureView` can't show the camera and be drawn on at the same time. The overlays are therefore drawn in a second, transparent view on top of it, [`CanvasView.kt`](../../app/src/main/java/com/hightechif/openkamera/preview/CanvasView.kt).
+
+> **Camera1 fallback:** with the original camera API, OpenKamera uses a `SurfaceView` ([`MySurfaceView.kt`](../../app/src/main/java/com/hightechif/openkamera/preview/camerasurface/MySurfaceView.kt)) instead, and draws the overlays on that view.
+
 ---
 
 ## How Camera2 Uses the Surface

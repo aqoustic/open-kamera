@@ -51,6 +51,17 @@ Storage permissions are where Android's permission model has changed the most. T
 | 29–32 | Neither needed (scoped storage) | Neither needed |
 | 33+ (Tiramisu) | Neither needed | `READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO` |
 
+OpenKamera only declares `WRITE_EXTERNAL_STORAGE`, limited to API 28 and below with `maxSdkVersion="28"`. It doesn't request any of the read permissions, because on newer versions an app can read the photos it saved itself.
+
+### Optional Permissions
+
+| Permission | Used for |
+|---|---|
+| `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` | Storing the location in photos and videos |
+| `BLUETOOTH_SCAN` / `BLUETOOTH_CONNECT` | The Bluetooth LE remote control |
+
+> **Android 17:** apps that target API 37 need the new `ACCESS_LOCAL_NETWORK` permission to reach devices on the local network. OpenKamera has no networking code, so it doesn't declare it.
+
 ---
 
 ## Scoped Storage (Android Q / API 29+)
@@ -101,7 +112,7 @@ SAF URIs can be persisted across app restarts with `takePersistableUriPermission
 
 ## Permission Best Practices Applied in OpenKamera
 
-1. **Request only what you need, when you need it** — `CAMERA` is requested when the camera screen opens, not at app launch.
+1. **Request only what you need, when you need it** — `CAMERA` is requested when the preview tries to open the camera. That is the first screen, so a new user sees it straight away. The other permissions wait until a feature needs them.
 
 2. **Handle denial gracefully** — If camera permission is denied, the app shows a rationale and doesn't crash.
 

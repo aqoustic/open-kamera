@@ -66,7 +66,7 @@ CameraDevice states:
 
 You don't interact with `CameraDevice` directly for captures — it's only used to create sessions. Once a session exists, all capture work goes through the session.
 
-Key failure mode: if another app (or the system camera) opens the camera while you hold it, `CameraDevice.StateCallback.onDisconnected()` is called and your device reference is invalidated. OpenKamera handles this via [`Camera2SessionManager.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/lifecycle/Camera2SessionManager.kt).
+Key failure mode: if another app (or the system camera) opens the camera while you hold it, `CameraDevice.StateCallback.onDisconnected()` is called and your device reference is invalidated. OpenKamera handles this in the state callback inside [`CameraController2.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/CameraController2.kt), while [`Camera2SessionManager.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/lifecycle/Camera2SessionManager.kt) holds the open device and session and closes them.
 
 ---
 
@@ -116,11 +116,11 @@ val request = builder.build()
 |---|---|
 | `TEMPLATE_PREVIEW` | Repeating preview — optimized for low latency |
 | `TEMPLATE_STILL_CAPTURE` | Single photo — optimized for quality |
-| `TEMPLATE_VIDEO_RECORD` | Repeating during video — stable frame rate priority |
+| `TEMPLATE_RECORD` | Repeating during video — stable frame rate priority |
 | `TEMPLATE_VIDEO_SNAPSHOT` | Still photo during active video recording |
 | `TEMPLATE_MANUAL` | Full manual control (ISO, shutter speed set explicitly) |
 
-OpenKamera chooses the correct template based on capture mode in [`Camera2PhotoPipeline.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2PhotoPipeline.kt).
+OpenKamera chooses the template when it builds the request in [`CameraController2.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/CameraController2.kt). Photos with a manual ISO, and exposure bracketing, use `TEMPLATE_MANUAL`, because some devices ignore long manual exposures with `TEMPLATE_STILL_CAPTURE`.
 
 ---
 
@@ -178,7 +178,7 @@ These values flow into OpenKamera's reactive metadata streams. See [Module 05 �
 
 ## What's Next
 
-With the session model understood, you're ready to look at the practical lifecycle — how preview opens, runs, and closes in response to Android Activity events.
+With the session model understood, the next step is permission: what an app must ask for before Android lets it open the camera.
 
 👉 [Lesson 03 — Android Permissions & Scoped Storage](./03-android-permissions.md)
 

@@ -71,7 +71,7 @@ Camera callbacks (open, close, session configured, capture results) arrive on **
 - Call Android UI methods from a camera callback (will crash)
 - Block a camera callback with heavy work (will stall the camera pipeline)
 
-OpenKamera creates a dedicated camera background thread and handler in `CameraController2`, and posts UI updates back to the main thread explicitly.
+OpenKamera creates a dedicated camera background thread and handler in [`Camera2ThreadManager.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/threading/Camera2ThreadManager.kt), and posts UI updates back to the main thread explicitly.
 
 ---
 
@@ -89,7 +89,7 @@ Closing the camera must happen in a specific order:
 
 Skipping steps or doing them in the wrong order causes either resource leaks (the camera stays open and blocks other apps) or crashes (accessing released objects).
 
-OpenKamera wraps this sequence in coroutines to ensure it completes asynchronously without blocking the UI thread — see [Lesson 03 — Coroutines for Camera Async Work](./03-coroutines-camera-async.md) for how.
+OpenKamera leaves out step 2: it stops the repeating request, then closes the session, the device and the image readers. It wraps this sequence in coroutines to ensure it completes asynchronously without blocking the UI thread — see [Lesson 03 — Coroutines for Camera Async Work](./03-coroutines-camera-async.md) for how.
 
 ---
 
@@ -101,7 +101,7 @@ Camera hardware can fail at any time:
 - **`onError(ERROR_CAMERA_IN_USE)`** — tried to open an already-open camera (logic error)
 - **`onError(ERROR_MAX_CAMERAS_IN_USE)`** — system camera limit reached
 
-OpenKamera maps these to a domain-level error state via the `engineStateFlow`, which the UI layer observes to show appropriate error messages.
+In OpenKamera, `CameraController2` receives these callbacks and reports a serious error to `Preview`. `Preview` lets go of the controller and calls `onCameraError()` on the `ApplicationInterface`, which shows the message to the user.
 
 ---
 

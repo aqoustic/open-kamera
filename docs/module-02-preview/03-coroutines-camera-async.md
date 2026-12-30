@@ -43,7 +43,7 @@ Activity/Fragment
                   }
 ```
 
-For OpenKamera's camera preview, the coroutine scope is managed by the [`Preview`](../../app/src/main/java/com/hightechif/openkamera/preview/Preview.kt) component, which ties the scope to the camera lifecycle.
+For OpenKamera's camera preview, the scope is `previewLifecycleScope` in [`Preview.kt`](../../app/src/main/java/com/hightechif/openkamera/preview/Preview.kt). It isn't tied to the Activity automatically. `Preview` keeps the running jobs (`openCameraJob`, `closeCameraJob`) and cancels or waits for them in `onPause()` and `onDestroy()`.
 
 ---
 
@@ -60,17 +60,18 @@ Coroutines run on **Dispatchers** — thread pool configurations for different t
 Camera operations are blocking I/O, so they use `Dispatchers.IO`:
 
 ```kotlin
-// Camera open — runs on IO dispatcher, result delivered on Main
-viewModelScope.launch {
+// From Preview.openCamera() — simplified
+openCameraJob = previewLifecycleScope.launch {
     withContext(Dispatchers.IO) {
-        cameraController.openCamera()   // blocking — waits for HAL
+        controller = openCameraCore(cameraId, cameraIdSPhysical)  // blocking — waits for HAL
     }
-    // Back on Main thread automatically
-    onCameraOpened()                    // safe to update UI here
+    // Back on the main thread automatically
+    cameraController = controller
+    cameraOpened()                      // safe to update UI here
 }
 ```
 
-OpenKamera injects the dispatcher via Hilt (`@IoDispatcher`, `@DefaultDispatcher`) — this allows tests to inject `TestCoroutineDispatcher` and control execution timing.
+Newer classes such as `Camera2EngineBridge` and the repositories get their dispatcher from Hilt (`@IoDispatcher`, `@DefaultDispatcher`). Tests can then pass in a test dispatcher and control the timing. `Preview` still uses `Dispatchers.IO` directly.
 
 ---
 
@@ -83,7 +84,7 @@ Scenario: User opens camera app, then immediately locks the phone
 
 Timeline:
   t=0  onResume() → launch coroutine to open camera
-  t=1  onPause()  → lifecycleScope cancelled
+  t=1  onPause()  → openCameraJob cancelled
   t=2  Camera HAL sends "opened" callback
 
 With AsyncTask:          With Coroutines:
@@ -93,15 +94,20 @@ With AsyncTask:          With Coroutines:
        Activity → CRASH        it can be used → SAFE
 ```
 
-When the coroutine is cancelled mid-await, OpenKamera's `openCamera()` implementation handles cleanup in a `try/finally` block:
+If the job is cancelled while the camera is opening, `withContext` throws and drops its return value. The controller must still be released, so OpenKamera stores it *inside* the block:
 
 ```kotlin
+var controller: CameraController? = null
 try {
-    val controller = openCameraOnIoThread()  // suspends here
-    onCameraOpened(controller)
-} catch (e: CancellationException) {
-    controller?.close()   // release hardware if partially opened
-    throw e               // re-throw so structured concurrency works
+    withContext(Dispatchers.IO) {
+        controller = openCameraCore(cameraId, cameraIdSPhysical)  // assigned inside the block
+    }
+    cameraController = controller
+    cameraOpened()
+} catch (_: CancellationException) {
+    controller?.release()   // release hardware that was opened too late
+} finally {
+    openCameraJob = null
 }
 ```
 
@@ -109,7 +115,7 @@ try {
 
 ## The `suspendCancellableCoroutine` Bridge
 
-Camera2's `openCamera()` is callback-based, not suspending. To bridge it into a coroutine, OpenKamera uses `suspendCancellableCoroutine`:
+Camera2's `openCamera()` is callback-based, not suspending. `suspendCancellableCoroutine` bridges it into a coroutine:
 
 ```kotlin
 // Conceptual — bridges Camera2 callback to coroutine suspension
@@ -130,7 +136,7 @@ suspend fun openCameraDevice(id: String): CameraDevice =
     }
 ```
 
-This pattern is used throughout [`Camera2EngineBridge.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2EngineBridge.kt) to turn Camera2's callbacks into clean suspending functions.
+You can read a real version in `openCameraAsync()` in [`Camera2SessionManager.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/lifecycle/Camera2SessionManager.kt). The app doesn't call it yet. Today `CameraController2` opens the camera in its constructor and blocks that background thread until the callback arrives, which is why `Preview` creates it on `Dispatchers.IO`.
 
 ---
 

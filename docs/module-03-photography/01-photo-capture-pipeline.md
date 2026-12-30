@@ -10,7 +10,7 @@ Taking a still photo with Android Camera2 is significantly more intricate than c
 
 Capturing a high-quality still picture involves three distinct phases:
 1. **Precapture**: Lock exposure (AE), focus (AF), and white balance (AWB) while ensuring proper scene illumination (flash metering).
-2. **Still Capture**: Dispatch high-resolution still capture requests (`TEMPLATE_STILL_CAPTURE`) to the `CameraCaptureSession`.
+2. **Still Capture**: Dispatch high-resolution still capture requests (`TEMPLATE_STILL_CAPTURE`, or `TEMPLATE_MANUAL` for a manual ISO) to the `CameraCaptureSession`.
 3. **Post-Capture Restore**: Unlock AE/AF locks and restore the repeating preview request (`TEMPLATE_PREVIEW`) to ready the camera for subsequent operations.
 
 ```
@@ -44,7 +44,7 @@ Capturing a high-quality still picture involves three distinct phases:
               ▼
 ┌───────────────────────────────┐
 │  3. Post-Capture Restore      │
-│  - Cancel AE trigger          │
+│  - Cancel AF trigger          │
 │  - Restore repeating preview  │
 │  - Unlock AF/AE if required   │
 └───────────────────────────────┘
@@ -60,21 +60,22 @@ Camera2 provides predefined templates via `CameraDevice.createCaptureRequest(tem
 |---|---|---|
 | `TEMPLATE_PREVIEW` | Live preview viewfinder | Prioritizes frame rate (e.g. 30fps) over maximum image quality. Minor post-processing. |
 | `TEMPLATE_STILL_CAPTURE` | Photo capture | Prioritizes image quality (noise reduction, edge enhancement) over processing speed and frame rate. |
+| `TEMPLATE_MANUAL` | Photos with manual exposure | Automatic control is off, so the request's own ISO and exposure time are used. |
 | `TEMPLATE_RECORD` | Video recording | Stable frame rate with video stabilization enabled. |
 
-When transitioning from preview to still capture, the request switches from `TEMPLATE_PREVIEW` to `TEMPLATE_STILL_CAPTURE`.
+When transitioning from preview to still capture, the request switches from `TEMPLATE_PREVIEW` to `TEMPLATE_STILL_CAPTURE`. With a manual ISO, OpenKamera uses `TEMPLATE_MANUAL` instead, because the Pixel 6 Pro otherwise ignores a manual exposure that is longer than the preview's.
 
 ---
 
 ## The Photo Pipeline State Machine
 
-OpenKamera isolates this complex orchestration in [`Camera2PhotoPipeline.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2PhotoPipeline.kt).
+The work is split between two classes. [`Camera2PhotoPipeline.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2PhotoPipeline.kt) decides which route a photo takes. [`CameraController2.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/CameraController2.kt) holds the state, checks each capture result, and sends the requests.
 
-The state machine manages:
+The states are:
 - **`STATE_NORMAL`**: Streaming live preview frames.
-- **`STATE_WAITING_AUTOFOCUS`**: Waiting for auto-focus algorithm to lock before taking a picture.
-- **`STATE_WAITING_PRECAPTURE`**: Waiting for auto-exposure precapture metering sequence to complete.
-- **`STATE_WAITING_FAKE_PRECAPTURE`**: Waiting for torch flash to warm up and AE to adapt on devices where standard precapture is unsupported or problematic.
+- **`STATE_WAITING_AUTOFOCUS`**: Waiting for auto-focus to finish. `Preview` starts this before it asks for the photo.
+- **`STATE_WAITING_PRECAPTURE_START`** / **`STATE_WAITING_PRECAPTURE_DONE`**: Waiting for the auto-exposure precapture sequence to start, then to finish.
+- **`STATE_WAITING_FAKE_PRECAPTURE_START`** / **`STATE_WAITING_FAKE_PRECAPTURE_DONE`**: Waiting for torch flash to warm up and AE to adapt on devices where standard precapture is unsupported or problematic.
 
 ```
 [STATE_NORMAL]
@@ -86,7 +87,7 @@ The state machine manages:
      ├── Auto-Focus needed? ────────► [STATE_WAITING_AUTOFOCUS]
      │                                           │ (AF locked)
      │                                           ▼
-     ├── Flash Precapture needed? ──► [STATE_WAITING_PRECAPTURE]
+     ├── Flash Precapture needed? ──► [STATE_WAITING_PRECAPTURE_START → _DONE]
      │                                           │ (AE converged)
      │                                           ▼
      └── Ready for Still Capture ───► [CaptureRequest dispatched]
@@ -102,11 +103,12 @@ The state machine manages:
 
 ## Code Reference & Implementation in OpenKamera
 
-- Check out [`Camera2PhotoPipeline.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2PhotoPipeline.kt):
-  - `initiate()`: Entry point invoked when user requests a photo capture.
-  - `runPrecapture()`: Triggers AE metering before still capture.
-  - `takePictureAfterPrecapture()`: Dispatches the still capture request to the camera hardware.
-  - `restoreRepeating()`: Reinstates the repeating preview request and handles device quirks.
+- [`Camera2PhotoPipeline.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2PhotoPipeline.kt):
+  - `initiate()`: Entry point when a photo is requested. It picks one of the three routes below.
+- [`CameraController2.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/CameraController2.kt):
+  - `runPrecapture()`: Triggers AE metering before the still capture.
+  - `runFakePrecapture()`: Turns on the torch or the screen instead.
+  - `takePictureAfterPrecapture()`: Sends the still capture request to the camera hardware.
 
 ---
 

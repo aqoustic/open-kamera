@@ -46,13 +46,13 @@ This design unlocks:
 
 ## Why OpenKamera Uses Camera2
 
-OpenKamera uses Camera2 exclusively (via [`CameraController2.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/CameraController2.kt)) for several reasons:
+OpenKamera uses Camera2 by default (via [`CameraController2.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/CameraController2.kt)) for several reasons:
 
 1. **Manual controls** — Features like manual ISO, shutter speed, and white balance temperature require Camera2's per-frame request model. Camera1 cannot expose these.
 
 2. **RAW capture** — DNG output requires `ImageFormat.RAW_SENSOR`, only available in Camera2.
 
-3. **Reactive metadata** — OpenKamera streams real-time frame metadata (actual ISO used, focus state, exposure time) into Kotlin flows. This requires `TotalCaptureResult` callbacks, a Camera2 concept.
+3. **Live metadata** — OpenKamera shows the ISO and exposure time that the camera actually used, and publishes frame metadata as Kotlin flows. This requires `TotalCaptureResult` callbacks, a Camera2 concept.
 
 4. **Future-proofing** — Android's continued camera investment (CameraX, Camera Extensions) is built on Camera2's HAL3 foundation.
 

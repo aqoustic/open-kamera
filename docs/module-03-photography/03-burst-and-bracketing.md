@@ -46,6 +46,14 @@ val evIndex = (targetEv / step).roundToInt()
 builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, evIndex)
 ```
 
+This is what the exposure wheel changes. For **bracketing**, OpenKamera doesn't use it. It turns auto-exposure off, uses `TEMPLATE_MANUAL`, keeps the ISO fixed, and changes the exposure time for each shot:
+
+```kotlin
+builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
+builder.set(CaptureRequest.SENSOR_SENSITIVITY, iso)
+builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, exposureTime)  // different for each shot
+```
+
 ---
 
 ## Coordinating Burst State in OpenKamera
@@ -54,10 +62,11 @@ Because burst captures arrive asynchronously through `ImageReader.OnImageAvailab
 
 In OpenKamera, this is encapsulated in [`Camera2BurstCoordinator.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2BurstCoordinator.kt):
 
-- `initBurst(nBurst, isSingleRequest)`: Prepares the counters before dispatching capture requests.
-- `onJpegReceived()` / `onRawReceived()`: Increments completed count as images arrive from the HAL.
-- `isBurstJpegComplete()` / `isBurstRawComplete()`: Verifies whether the burst has finished.
-- `reset()`: Safely restores initial state.
+- `nBurst`, `nBurstRaw`: How many JPEG and RAW images are still expected.
+- `nBurstTaken`, `nBurstTotal`: How many have arrived, and how many were requested.
+- `burstSingleRequest`: Whether the images are delivered together or one at a time.
+
+[`CameraController2.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/CameraController2.kt) updates these counters itself while it holds its lock. The class also has helper methods such as `initBurst()` and `onJpegReceived()`, but the app doesn't call them yet.
 
 ---
 

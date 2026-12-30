@@ -60,8 +60,10 @@ Common tone-mapping techniques:
 ## Implementation in OpenKamera
 
 OpenKamera performs HDR processing via:
-- [`HDRProcessor.kt`](../../app/src/main/java/com/hightechif/openkamera/processing/HDRProcessor.kt): Coordinates multi-frame acquisition, downsampling, alignment pyramids, and invokes rendering algorithms.
-- [`JavaImageFunctionsHDR.kt`](../../app/src/main/java/com/hightechif/openkamera/processing/JavaImageFunctionsHDR.kt): Provides pure CPU fallback implementations for pixel blending, histogram analysis, and tone curve computations when GPU/RenderScript acceleration is unavailable or during background testing.
+- [`HDRProcessor.kt`](../../app/src/main/java/com/hightechif/openkamera/processing/HDRProcessor.kt): Runs the steps above on the captured bitmaps: alignment, blending and tone mapping.
+- [`JavaImageFunctionsHDR.kt`](../../app/src/main/java/com/hightechif/openkamera/processing/JavaImageFunctionsHDR.kt): Does the work on each pixel, on the CPU, split over several threads.
+
+Open Camera used RenderScript here in the past. Android has deprecated it, and OpenKamera has it switched off (`USE_RENDERSCRIPT = false`). Some old RenderScript code is still in the file, but it doesn't run.
 
 ---
 

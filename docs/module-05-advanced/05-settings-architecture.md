@@ -21,20 +21,22 @@ If raw `SharedPreferences.getString("key", default)` calls are scattered across 
 
 ## The OpenKamera Solution: Three-Tier Settings Architecture
 
-OpenKamera organizes settings into three clean layers:
+OpenKamera organizes settings into three layers:
 
 ```
 ┌────────────────────────────────────────────────────────┐
 │            1. Typed PreferenceKeys Constants           │
 │           (preferences/PreferenceKeys.kt)              │
 ├────────────────────────────────────────────────────────┤
-│          2. Clean Domain Repository Interfaces         │
+│                2. Preference Repositories              │
 │               (domain/repository/preferences/)         │
 │   - PhotoPreferencesRepository                         │
 │   - VideoPreferencesRepository                         │
 │   - UiHudPreferencesRepository                         │
+│   - CameraPreferencesRepository                        │
+│   - LocationPreferencesRepository                      │
 ├────────────────────────────────────────────────────────┤
-│          3. Implementation Layer & Hilt Injection      │
+│         3. ISettingsRepository (values as Flows)       │
 │        (preferences/SettingsRepositoryImpl.kt)         │
 └────────────────────────────────────────────────────────┘
 ```
@@ -43,47 +45,51 @@ OpenKamera organizes settings into three clean layers:
 
 ## 1. Centralized Keys in `PreferenceKeys.kt`
 
-All preference strings and default values are centralized in [`PreferenceKeys.kt`](../../app/src/main/java/com/hightechif/openkamera/preferences/PreferenceKeys.kt):
+The preference key names are centralized in [`PreferenceKeys.kt`](../../app/src/main/java/com/hightechif/openkamera/preferences/PreferenceKeys.kt):
 
 ```kotlin
 object PreferenceKeys {
-    const val CameraIdPreferenceKey = "preference_camera_id"
-    const val FlashValuePreferenceKey = "preference_flash"
-    const val FocusModePreferenceKey = "preference_focus_mode"
-    const val VideoBitratePreferenceKey = "preference_video_bitrate"
-    const val RawPreferenceKey = "preference_raw"
+    const val CAMERA_API_PREFERENCE_KEY: String = "preference_camera_api"
+    const val EXPOSURE_PREFERENCE_KEY: String = "preference_exposure"
+    const val VIDEO_BITRATE_PREFERENCE_KEY: String = "preference_video_bitrate"
+    const val RAW_PREFERENCE_KEY: String = "preference_raw"
+
+    // Some settings are stored separately for each camera
+    fun getFlashPreferenceKey(cameraId: Int): String { /* ... */ }
     // ...
 }
 ```
 
 ---
 
-## 2. Domain Repositories
+## 2. Preference Repositories
 
-Rather than passing raw shared preferences to domain use cases, settings are exposed through typed domain repositories in [`domain/repository/preferences/`](../../app/src/main/java/com/hightechif/openkamera/domain/repository/preferences):
+Rather than reading raw shared preferences everywhere, code can use typed repositories in [`domain/repository/preferences/`](../../app/src/main/java/com/hightechif/openkamera/domain/repository/preferences):
 
 ```kotlin
-interface PhotoPreferencesRepository {
-    fun getPhotoQuality(): Int
-    fun isRawEnabled(): Boolean
-    fun observeRawEnabled(): Flow<Boolean>
+class PhotoPreferencesRepository(private val sharedPreferences: SharedPreferences) {
+    fun getImageQualityPref(): Int { /* ... */ }
+    fun getRawPref(): RawPref { /* ... */ }
+    fun setRawPref(rawPref: RawPref) { /* ... */ }
+    // ...
 }
 ```
 
-This ensures use cases only depend on clean abstractions and can easily be unit tested with fake repositories.
+These are plain classes, not interfaces. Tests can pass in their own `SharedPreferences`. `MainActivity` gets them from Hilt, and `MyApplicationInterface` reaches them through [`CameraSettingsInteractor.kt`](../../app/src/main/java/com/hightechif/openkamera/domain/interactor/CameraSettingsInteractor.kt).
 
 ---
 
-## 3. Dependency Injection with Hilt
+## 3. Settings as Flows
 
-Implementations like `SettingsRepositoryImpl` or specific sub-repositories are injected via Hilt into ViewModels and UseCases:
+[`ISettingsRepository.kt`](../../app/src/main/java/com/hightechif/openkamera/domain/repository/ISettingsRepository.kt) is an interface for the settings that the new UI code watches. It has flows such as `flashModeFlow`, `gridTypeFlow` and `isRawEnabledFlow`. [`SettingsRepositoryImpl.kt`](../../app/src/main/java/com/hightechif/openkamera/preferences/SettingsRepositoryImpl.kt) implements it, and Hilt injects it into the ViewModel:
 
 ```kotlin
 @HiltViewModel
 class CameraViewModel @Inject constructor(
     private val cameraEngine: ICameraEngine,
-    private val photoPreferences: PhotoPreferencesRepository,
-    private val uiHudPreferences: UiHudPreferencesRepository
+    private val setZoomUseCase: SetZoomUseCase,
+    private val settingsRepository: ISettingsRepository,
+    // ... more use cases and repositories
 ) : ViewModel()
 ```
 

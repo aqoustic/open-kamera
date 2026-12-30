@@ -12,7 +12,7 @@ Camera apps are among the most complex Android apps to write correctly. They dea
 - Large data flows (image buffers, HAL metadata callbacks, sensor events)
 - Complex state machines (focus states, flash states, capture phases)
 
-Without a clear architecture, this complexity becomes unmanageable. OpenKamera applies **Clean Architecture** principles to keep each concern separated and testable.
+Without a clear architecture, this complexity becomes unmanageable. OpenKamera is moving towards **Clean Architecture** to keep each concern separated and testable. The move is not finished: large classes from Open Camera, such as `Preview`, `CameraController2` and `MainActivityLegacyGlue`, still do much of the work.
 
 ---
 
@@ -24,25 +24,25 @@ Without a clear architecture, this complexity becomes unmanageable. OpenKamera a
 │  MainActivity, CameraViewModel, DrawPreview, PopupView, etc.      │
 │  - Renders the camera viewfinder and controls                     │
 │  - Reacts to StateFlow / SharedFlow from ViewModel                │
-│  - Does NOT talk to Camera2 directly                              │
+│  - Reaches Camera2 through the ViewModel or Preview               │
 ├───────────────────────────────────────────────────────────────────┤
 │                        Domain Layer                               │
 │  Use Cases, ICameraEngine, Domain Models, Repository Interfaces   │
-│  - Pure business logic (no Android framework dependencies)        │
-│  - Use cases: SetZoomUseCase, ToggleFlashUseCase, etc.           │
+│  - Business logic, with few Android types (Surface, PointF)       │
+│  - Use cases: SetZoomUseCase, ToggleFlashUseCase, etc.            │
 │  - Interfaces: ICameraEngine, ISettingsRepository, etc.           │
 ├───────────────────────────────────────────────────────────────────┤
 │                         Data Layer                                │
 │  Camera2EngineBridge, CameraController2, SettingsRepositoryImpl   │
 │  - Implements domain interfaces using real Android APIs           │
 │  - Camera2, SharedPreferences, MediaStore, GPS                    │
-│  - All Camera2 HAL interactions happen here                       │
+│  - All calls to the camera APIs happen here                       │
 └───────────────────────────────────────────────────────────────────┘
 ```
 
-**The key rule:** Dependencies flow *inward* — the data layer depends on domain interfaces, the UI layer depends on the ViewModel, the ViewModel depends on use cases. The domain layer depends on *nothing* Android-specific.
+**The key rule:** Dependencies flow *inward* — the data layer depends on domain interfaces, the UI layer depends on the ViewModel, the ViewModel depends on use cases.
 
-This means domain use cases and models can be unit-tested on the JVM without a device or emulator.
+The domain layer isn't completely free of Android: `ICameraEngine` takes a `Surface` and a `PointF`, and the preference repositories wrap `SharedPreferences`. It can still be unit-tested on the JVM without a device, with MockK and Robolectric.
 
 ---
 
@@ -50,25 +50,30 @@ This means domain use cases and models can be unit-tested on the JVM without a d
 
 ```
 com.hightechif.openkamera/
-├── audio/            # Audio triggers (voice shutter, sound effects)
-│                     # AudioTrigger detects sounds to trigger capture
+├── audio/            # Taking photos by sound, and sound effects
+│                     # AudioListener, SoundPoolManager
 │
-├── cameracontroller/ # The Camera2 implementation layer (data layer)
+├── cameracontroller/ # The camera implementation layer (data layer)
 │   ├── Camera2EngineBridge.kt    # ICameraEngine adapter for Camera2
-│   ├── Camera2PhotoPipeline.kt   # Photo capture state machine
-│   ├── Camera2VideoPipeline.kt   # Video recording orchestration
+│   ├── Camera2PhotoPipeline.kt   # Chooses the route to a photo (precapture or not)
+│   ├── Camera2VideoPipeline.kt   # Hooks around video recording
 │   ├── Camera2BurstCoordinator.kt# Burst counter state
-│   ├── CameraController.kt       # Abstract controller interface (implemented by CameraController2)
-│   ├── CameraController2.kt      # Full Camera2 HAL implementation
-│   └── capabilities/             # Feature detection (zoom, focus, flash)
+│   ├── CameraController.kt       # Abstract controller that both APIs implement
+│   ├── CameraController1.kt      # Camera1 implementation (fallback)
+│   ├── CameraController2.kt      # Camera2 implementation
+│   ├── capabilities/             # Feature detection (zoom, focus, flash)
+│   ├── extension/                # Device quirks and vendor features
+│   ├── focus/                    # Focus and metering areas
+│   ├── lifecycle/                # Open device and session
+│   └── ...                       # burst, dispatcher, pipeline, request, threading
 │
 ├── di/               # Hilt dependency injection modules
 │                     # Binds interfaces to implementations
 │
-├── domain/           # Pure domain layer (no Android deps)
-│   ├── engine/       # ICameraEngine, IAudioController interfaces
-│   ├── interactor/   # Multi-use-case orchestrators
-│   ├── model/        # Data classes: CaptureConfig, FlashMode, etc.
+├── domain/           # Domain layer
+│   ├── engine/       # ICameraEngine, IAudioController, IRemoteInputManager
+│   ├── interactor/   # CameraSettingsInteractor
+│   ├── model/        # FlashMode, FocusState, CameraFrameMetadata, etc.
 │   ├── repository/   # ISettingsRepository, ILocationRepository, etc.
 │   └── usecase/      # SetZoomUseCase, ToggleFlashUseCase, etc.
 │
@@ -80,7 +85,9 @@ com.hightechif.openkamera/
 ├── sensors/          # Accelerometer, compass, orientation
 ├── storage/          # ImageSaver, Exif, MediaStore, SAF
 ├── system/           # Permissions, display, system integrations
-├── ui/               # CameraViewModel, DrawPreview, PopupView, overlays
+├── ui/               # CameraViewModel, MainUI, DrawPreview, PopupView,
+│   │                 # HorizontalWheelView (exposure and white balance wheels)
+│   └── renderers/    # One class per overlay on the preview
 └── utils/            # Math helpers, formatters, debug utilities
 ```
 
@@ -95,7 +102,7 @@ OpenKamera uses **Hilt** (built on Dagger) for dependency injection. Hilt elimin
 ```kotlin
 // In di/ module — bind the interface to the implementation
 @Binds
-abstract fun bindCameraEngine(impl: Camera2EngineBridge): ICameraEngine
+abstract fun bindCameraEngine(bridge: Camera2EngineBridge): ICameraEngine
 
 // In the ViewModel — Hilt injects ICameraEngine automatically
 @HiltViewModel
@@ -130,14 +137,16 @@ Camera2EngineBridge
         │
         ▼
 CameraViewModel
-  collects flows, maps to UI state
+  collects flows, maps to CameraUiState
         │
         ▼
-Composable / View
-  renders UI state
+MainActivity / MainUI
+  update the Android Views
 ```
 
-`StateFlow` is used for state that always has a current value (e.g., current flash mode, current zoom level). `SharedFlow` is used for events (e.g., "photo capture complete", "error occurred").
+`StateFlow` is used for state that always has a current value (e.g., current flash mode, current zoom level). `SharedFlow` is used for one-time events (e.g., "take a picture", "show a toast").
+
+The UI is built from XML layouts and custom Views. OpenKamera doesn't use Jetpack Compose.
 
 See [Module 05 — Reactive Metadata Flows](../module-05-advanced/02-reactive-metadata-flows.md) for the detailed implementation.
 

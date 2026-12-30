@@ -120,7 +120,7 @@ In traditional Android camera apps, the auto-exposure (AE) routine makes this de
    captureRequestBuilder.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF)
    ```
 
-* **Learn more in code:** [`Camera2PhotoPipeline.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2PhotoPipeline.kt) coordinates the transition between automatic exposure convergence and manual sensor overrides.
+* **Learn more in code:** [`Camera2Settings.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2Settings.kt) writes the ISO and exposure time into each capture request.
 
 ---
 

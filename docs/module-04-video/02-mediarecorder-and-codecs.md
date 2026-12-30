@@ -13,7 +13,7 @@ Android provides `CamcorderProfile` as a baseline for device-tested presets (e.g
 
 OpenKamera uses a specialized [`VideoProfile`](../../app/src/main/java/com/hightechif/openkamera/preview/VideoProfile.kt) class that can initialize from `CamcorderProfile`, while permitting manual user overrides:
 - Video dimensions (`videoFrameWidth`, `videoFrameHeight`)
-- Video codec (`H.264`, `H.265 / HEVC`)
+- Video format (H.264 or HEVC in MP4, 3GPP, or WebM)
 - Video bitrate (e.g. 5 Mbps up to 100+ Mbps for 4K)
 - Frame rate and capture rate (for slow-motion or timelapse)
 

@@ -19,19 +19,15 @@ OpenKamera converts these high-frequency callback events into reactive Kotlin `S
 [CaptureCallback.onCaptureCompleted]
       │
       ▼
-[Camera2MetadataCollector / Engine]
-      │ Extracts relevant telemetry (ISO, Exposure Time, Focus Distance, AE State)
+[Camera2StateCallbackDispatcher]
+      │ Calls each registered listener
+      ▼
+[Camera2EngineBridge]
+      │ Extracts telemetry (ISO, exposure time, aperture, focus distance)
       ├───────────────────────┬───────────────────────┐
       ▼                       ▼                       ▼
 frameMetadataFlow       focusStateFlow          histogramFlow
  (StateFlow)             (StateFlow)             (SharedFlow)
-      │                       │                       │
-      └───────────────────────┼───────────────────────┘
-                              ▼
-                      [CameraViewModel]
-                              │
-                              ▼
-                      [UI Composables & HUD]
 ```
 
 ---
@@ -39,27 +35,29 @@ frameMetadataFlow       focusStateFlow          histogramFlow
 ## The Metadata Pipeline in OpenKamera
 
 Key reactive streams include:
-- **`frameMetadataFlow`**: Emits sanitized snapshot models (`FrameMetadata`) containing current sensor sensitivity (ISO), exposure duration, aperture, and focal distance.
-- **`focusStateFlow`**: Emits changes in auto-focus status (`SCANNING`, `LOCKED_FOCUSED`, `LOCKED_NOT_FOCUSED`), driving the AF reticle animations in the viewfinder.
-- **`histogramFlow`**: Emits luminance or RGB channel distribution arrays computed from frame samples for real-time histogram display.
+- **`frameMetadataFlow`**: Emits snapshots (`CameraFrameMetadata`) containing current sensor sensitivity (ISO), exposure duration, aperture, and focal distance.
+- **`focusStateFlow`**: Emits changes in auto-focus status (`Idle`, `Scanning`, `Focused`, `Failed`, `Locked`).
+- **`histogramFlow`**: Emits RGB and luminance arrays. These are only an *estimate* made from the ISO and color gains, not a count of real pixels. The histogram on screen doesn't use this flow.
+
+> **Not connected to the UI yet:** nothing in the app collects these three flows today. The ISO, exposure time, focus brackets and histogram on screen come from `Preview` and `CameraController`. [Lesson 03](./03-overlay-and-hud-rendering.md) shows how they are drawn.
 
 ---
 
 ## ViewModel Consumption & Lifecycle Safety
 
-In [`CameraViewModel.kt`](../../app/src/main/java/com/hightechif/openkamera/ui/CameraViewModel.kt), these flows are consumed using structured coroutines:
+In [`CameraViewModel.kt`](../../app/src/main/java/com/hightechif/openkamera/ui/CameraViewModel.kt), other flows are already collected and combined into one `CameraUiState`: zoom, exposure compensation, flash mode, grid, timer, sensor angles and the latest thumbnail. For example:
 
 ```kotlin
 viewModelScope.launch {
-    engine.frameMetadataFlow
-        .sample(100) // Downsample telemetry to 10 fps to save UI render cycles
-        .collect { metadata ->
-            _uiState.update { it.copy(currentIso = metadata.iso, shutterSpeed = metadata.shutterSpeed) }
-        }
+    setZoomUseCase.currentZoomRatio.collectLatest { zoom ->
+        _uiState.update { it.copy(zoomRatio = zoom) }
+    }
 }
 ```
 
-Using `StateFlow` and sampling operators prevents the UI from over-rendering while ensuring that current camera settings remain continuously accurate.
+`MainActivity` collects `uiState` inside `repeatOnLifecycle(STARTED)`, so the screen isn't updated while the app is in the background.
+
+If you connect a flow that changes on every frame, such as `frameMetadataFlow`, slow it down first. For example, `.sample(100)` limits it to 10 updates a second.
 
 ---
 
@@ -80,4 +78,4 @@ State flows back the other way. Legacy callbacks in `MyApplicationInterface` (`o
 
 ## Next Steps
 
-Learn how these real-time streams are drawn over the preview surface in [Lesson 03 — Overlay & HUD Rendering](./03-overlay-and-hud-rendering.md).
+Learn how the information on the preview is drawn in [Lesson 03 — Overlay & HUD Rendering](./03-overlay-and-hud-rendering.md).

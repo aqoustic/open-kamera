@@ -39,22 +39,24 @@ Preview (Dark scene) ──► AE Precapture Trigger ──► Pre-flash fires �
 
 On some Android hardware or when using torch mode as an artificial flash assist, the standard Camera2 AE precapture trigger (`CONTROL_AE_PRECAPTURE_TRIGGER_START`) can fail to converge or cause camera HAL lockups.
 
-OpenKamera implements a **Fake Precapture Routine**:
-1. Turn on the LED torch explicitly (`FLASH_MODE_TORCH`).
+OpenKamera implements a **Fake Precapture Routine**. It runs when the user turns on "Use alternative flash method", and for cases such as the front screen flash:
+1. Turn on the LED torch explicitly (`FLASH_MODE_TORCH`), or light up the screen for the front camera.
 2. Wait a specific number of frames or milliseconds for the sensor auto-exposure routine to naturally converge under the new lighting.
 3. Fire the still capture.
 4. Turn off torch mode and restore preview state.
 
-This logic is coordinated inside [`Camera2PhotoPipeline.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2PhotoPipeline.kt).
+[`Camera2PhotoPipeline.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2PhotoPipeline.kt) chooses this route, and [`CameraController2.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/CameraController2.kt) carries it out.
 
 ---
 
 ## Code Reference in OpenKamera
 
 - [`Camera2PhotoPipeline.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2PhotoPipeline.kt):
-  - `runPrecapture()`: Dispatches `CONTROL_AE_PRECAPTURE_TRIGGER_START`.
-  - `runFakePrecapture()`: Activates torch mode and initializes frame count tracking.
-  - `onCaptureResultReceived()`: Checks `CaptureResult.CONTROL_AE_STATE` for convergence.
+  - `initiate()`: Chooses no precapture, the standard one, or the fake one.
+- [`CameraController2.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/CameraController2.kt):
+  - `runPrecapture()`: Sends `CONTROL_AE_PRECAPTURE_TRIGGER_START`.
+  - `runFakePrecapture()`: Turns on the torch or the screen, and starts waiting.
+  - The preview capture callback checks `CaptureResult.CONTROL_AE_STATE` to move to the next state.
 
 ---
 

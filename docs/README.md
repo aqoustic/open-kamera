@@ -4,6 +4,8 @@ Welcome to the **OpenKamera educational documentation**. This curriculum is desi
 
 > **Prerequisites:** Basic familiarity with Android development (Activities, Lifecycle) and Kotlin syntax. No prior camera development experience required.
 
+> **App version:** these guides describe OpenKamera **1.57.1**, which is based on Open Camera 1.57.1 and targets Android 17 (API 37).
+
 The concepts taught here are grounded in real, production-quality code. Every document links to the actual source files implementing the concept — and key source files link back here.
 
 ---
@@ -34,7 +36,7 @@ The building blocks of Android Camera development. Start here after the primer.
 | 01 | [Camera API Overview](./module-01-foundations/01-camera-api-overview.md)                  | Camera1 vs Camera2, why Camera2 is the default, and when the Camera1 fallback is used |
 | 02 | [Camera2 Session Model](./module-01-foundations/02-camera2-session-model.md)              | Device → Session → Request → Result lifecycle                                         |
 | 03 | [Android Permissions & Scoped Storage](./module-01-foundations/03-android-permissions.md) | Runtime permissions, scoped storage, and storage access                               |
-| 04 | [Project Architecture](./module-01-foundations/04-project-architecture.md)                | Clean architecture, Hilt DI, and the package map                                      |
+| 04 | [Project Architecture](./module-01-foundations/04-project-architecture.md)                | Architectural layers, Hilt DI, and the package map                                    |
 
 ---
 
@@ -84,7 +86,7 @@ Architecture patterns, reactive design, and compatibility handling.
 | #  | Document                                                                             | What You'll Learn                                             |
 |----|--------------------------------------------------------------------------------------|---------------------------------------------------------------|
 | 01 | [Camera Engine Abstraction](./module-05-advanced/01-camera-engine-abstraction.md)    | The `ICameraEngine` interface and adapter pattern             |
-| 02 | [Reactive Metadata Flows](./module-05-advanced/02-reactive-metadata-flows.md)        | TotalCaptureResult → StateFlow → UI pipeline                  |
+| 02 | [Reactive Metadata Flows](./module-05-advanced/02-reactive-metadata-flows.md)        | How frame metadata becomes flows, and what the HUD reads      |
 | 03 | [Overlay & HUD Rendering](./module-05-advanced/03-overlay-and-hud-rendering.md)      | How the histogram, focus peaking, and grid overlays are drawn |
 | 04 | [Device Quirks & Compatibility](./module-05-advanced/04-device-quirks-and-compat.md) | Handling OEM deviations from the Camera2 spec                 |
 | 05 | [Settings Architecture](./module-05-advanced/05-settings-architecture.md)            | Typed preferences, repository pattern, and injection          |
@@ -102,7 +104,7 @@ When a class or function is the primary implementation of a concept covered in t
 ```
 
 ### Docs → Code (in Markdown files)
-When a document references a real implementation, it links to the source file using a repo-root-relative path:
+When a document references a real implementation, it links to the source file using a path relative to the document:
 ```markdown
 [Camera2PhotoPipeline.kt](../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2PhotoPipeline.kt)
 ```

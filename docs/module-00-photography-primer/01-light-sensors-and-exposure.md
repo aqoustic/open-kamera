@@ -119,14 +119,14 @@ A histogram is a frequency graph showing the number of pixels at each brightness
 
 ## 4. In OpenKamera: Live Real-Time Histograms
 
-OpenKamera implements real-time hardware-accelerated histogram evaluation right on top of the live preview viewfinder.
+OpenKamera implements a live histogram right on top of the live preview viewfinder.
 
 Rather than waiting until a picture is saved to check if highlights were clipped:
-1. OpenKamera receives raw YUV preview frames from Camera2.
-2. The luminance channel is sampled into 256 frequency bins.
+1. With Camera2, OpenKamera copies a small bitmap of the preview.
+2. A background thread counts its pixels into 256 bins. You can choose RGB, luminance, value, intensity or lightness.
 3. The renderer draws the curve directly on the HUD canvas.
 
-* **Learn more in code:** [`HistogramOverlayRenderer.kt`](../../app/src/main/java/com/hightechif/openkamera/ui/renderers/HistogramOverlayRenderer.kt) computes and renders the live tonal curve without stalling the camera preview stream.
+* **Learn more in code:** [`HistogramOverlayRenderer.kt`](../../app/src/main/java/com/hightechif/openkamera/ui/renderers/HistogramOverlayRenderer.kt) draws the curve, and [`HistogramProcessor.kt`](../../app/src/main/java/com/hightechif/openkamera/preview/analysis/HistogramProcessor.kt) counts the pixels.
 
 ---
 

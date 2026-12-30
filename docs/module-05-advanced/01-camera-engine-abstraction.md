@@ -28,14 +28,14 @@ To decouple the application, OpenKamera introduces an engine abstraction layer i
                             ▼
 ┌────────────────────────────────────────────────────────┐
 │                      Domain Layer                      │
-│       (Use Cases: SetZoomUseCase, ToggleFlashUseCase) │
+│       (Use Cases: SetZoomUseCase, ToggleFlashUseCase)  │
 └───────────────────────────┬────────────────────────────┘
                             │ Depends on interface
                             ▼
 ┌────────────────────────────────────────────────────────┐
 │                 ICameraEngine (Interface)              │
 │       - startPreview()           - setFlashMode()      │
-│       - setZoom()                - setExposure()       │
+│       - setZoom()                - unlockFocus()       │
 └───────────────────────────▲────────────────────────────┘
                             │ Implemented by
                             │
@@ -51,7 +51,7 @@ To decouple the application, OpenKamera introduces an engine abstraction layer i
 
 The adapter [`Camera2EngineBridge.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2EngineBridge.kt) fulfills the domain interface `ICameraEngine`:
 - Converts domain requests (e.g. `setZoom(ratio)`) into low-level calls to `CameraController2`.
-- Translates hardware exceptions into domain-friendly `CameraEngineException` objects.
+- Attaches to the controller that `Preview` has already opened. The bridge doesn't open the camera itself.
 - Exposes pure Kotlin coroutine suspending functions and `Flow` streams for state observations.
 
 ---
@@ -90,7 +90,7 @@ Before this change, one `KEYCODE_HEADSETHOOK` press called the ViewModel *and* t
 `Camera2EngineBridge` only ever wraps a `CameraController2`. When OpenKamera falls back to Camera1 (see [Choosing Camera1 or Camera2](../module-01-foundations/01-camera-api-overview.md#choosing-camera1-or-camera2-in-openkamera)), `Preview` never attaches a controller to the bridge. The bridge then degrades quietly:
 
 - Every control (`setZoom`, `setManualFocus`, `unlockFocus`, `setExposureCompensation`, `setFlashMode`) returns without doing anything.
-- `frameMetadataFlow`, `focusStateFlow` and the histogram keep their default values, because Camera1 has no `TotalCaptureResult`.
+- `frameMetadataFlow`, `focusStateFlow` and `histogramFlow` keep their default values, because Camera1 has no `TotalCaptureResult`.
 - Capture and recording are unaffected. They run through the legacy pipeline, which works with either controller.
 
 This is a deliberate trade-off: the reactive layer is a Camera2 feature, and the fallback exists for devices where Camera2 is not worth using.

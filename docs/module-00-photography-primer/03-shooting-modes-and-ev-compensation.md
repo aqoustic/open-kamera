@@ -118,11 +118,12 @@ val range = characteristics.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RA
 captureRequestBuilder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, stepIndex)
 ```
 
-When you slide the exposure bar in OpenKamera:
+When you turn the exposure wheel in OpenKamera:
+* The wheel sticks slightly at whole EV stops, so they are easy to find.
 * The camera HAL dynamically scales either the auto-shutter duration or sensor gain while preserving automatic metering convergence.
 * In full Manual mode, OpenKamera sets `CONTROL_AE_MODE` to `CONTROL_AE_MODE_OFF`, disengaging auto-metering entirely.
 
-* **Learn more in code:** [`PreferenceKeys.kt`](../../app/src/main/java/com/hightechif/openkamera/preferences/PreferenceKeys.kt) stores exposure step preferences, and [`Camera2PhotoPipeline.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2PhotoPipeline.kt) applies the compensation values to capture requests.
+* **Learn more in code:** [`PreferenceKeys.kt`](../../app/src/main/java/com/hightechif/openkamera/preferences/PreferenceKeys.kt) names the exposure preference, and [`Camera2Settings.kt`](../../app/src/main/java/com/hightechif/openkamera/cameracontroller/Camera2Settings.kt) applies the compensation values to capture requests.
 
 ---
 
